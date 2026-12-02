@@ -154,10 +154,12 @@ async function refresh(quiet) {
     names = { reader: j.reader || '', listener: j.listener || '' };
     store.set('st_reader', names.reader); store.set('st_listener', names.listener);
     store.set('st_list', JSON.stringify(stories));
+    musicList = j.music || []; store.set('st_music', JSON.stringify(musicList));
     const fresh = stories.filter((s) => !before.has(s.id)).length;
     status(fresh && before.size ? `${fresh} new ${fresh === 1 ? 'story' : 'stories'} 💛` : '');
     // Stories removed from his Drive: forget them here too.
-    for (const id of have) if (!stories.some((s) => s.id === id)) saved.del('audio', id);
+    const keep = new Set([...stories.map((s) => s.id), ...musicList.map((m) => m.id)]);
+    for (const id of have) if (!keep.has(id)) saved.del('audio', id);
     render();
     saveAll();
   } catch (e) { status(quiet ? '' : `Couldn't check for new stories (${e.message}). Saved ones still play.`); }
@@ -169,6 +171,8 @@ async function saveAll() {
     if (have.has(s.id)) continue;
     try { await getAudio(s); } catch { /* try again next time */ }
   }
+  // Music tracks the stories use, so they play offline too.
+  for (const id of new Set(stories.flatMap((s) => cueTracks(s.cues)))) { if (!have.has(id)) { try { await getAudio({ id, title: 'music' }); have.add(id); } catch { /* next time */ } } }
 }
 function getAudio(s, onProgress) {
   if (downloading.has(s.id)) return downloading.get(s.id);
@@ -187,8 +191,24 @@ function getAudio(s, onProgress) {
 }
 
 // ---- Player ---------------------------------------------------------------------------------
-const audio = $('audio');
+// Plain stories play through the normal player (safest with the screen off); stories with music or
+// effects play through the sound stage (stage.js) on a second player.
+const plainEl = $('audio'), fxEl = new Audio();
+fxEl.preload = 'auto';
+let audio = plainEl, herStage = null;
 let current = null, objUrl = null;
+let musicList = [];
+try { musicList = JSON.parse(store.get('st_music') || '[]'); } catch { musicList = []; }
+/** A music track from his Drive, saved on this device like the stories. */
+const trackUrls = new Map();
+async function trackUrl(id) {
+  if (trackUrls.has(id)) return trackUrls.get(id);
+  const blob = await getAudio({ id, title: 'music' });
+  const url = URL.createObjectURL(blob);
+  trackUrls.set(id, url);
+  return url;
+}
+const cueTracks = (cues) => (cues || []).filter((c) => c.type === 'music' && String(c.mood).startsWith('track:')).map((c) => c.mood.slice(6));
 const show = (id) => { for (const sc of document.querySelectorAll('.screen')) sc.classList.toggle('hidden', sc.id !== id); window.scrollTo(0, 0); };
 
 async function openStory(s) {
@@ -204,6 +224,9 @@ async function openStory(s) {
   $('heartBtn').classList.toggle('sent', !!(s.heart || store.get(`st_heart_${s.id}`)));
   $('heartBtn').firstChild.textContent = s.heart || store.get(`st_heart_${s.id}`) ? '💗 ' : '🤍 ';
   audio.pause();
+  const fancy = !!(s.cues && s.cues.length);
+  audio = fancy ? fxEl : plainEl;
+  $('musicVolRow').classList.toggle('hidden', !fancy);
   $('pLoading').classList.remove('hidden');
   $('pLoadBar').style.width = '0';
   $('pLoadText').textContent = have.has(s.id) ? 'Opening…' : 'Getting the story…';
@@ -214,6 +237,11 @@ async function openStory(s) {
     objUrl = URL.createObjectURL(blob);
     audio.src = objUrl;
     audio.playbackRate = Number(store.get('st_speed')) || 1;
+    if (fancy) {
+      if (!herStage) herStage = new Stage(fxEl, { trackUrl });
+      herStage.setCues(s.cues);
+      $('musicVol').value = String(Math.round(herStage.musicLevel * 100));
+    }
     audio.addEventListener('loadedmetadata', () => {
       if (Number.isFinite(audio.duration)) store.set(`st_dur_${s.id}`, String(audio.duration));
       const p = pos(s.id);
@@ -230,9 +258,13 @@ async function openStory(s) {
 function play() { audio.play().catch(() => {}); }
 const playBtn = $('play');
 playBtn.onclick = () => (audio.paused ? play() : audio.pause());
-audio.onplay = () => { playBtn.textContent = '❚❚'; playBtn.setAttribute('aria-label', 'Pause'); amb.resume(); };
-audio.onpause = () => { playBtn.textContent = '▶'; playBtn.setAttribute('aria-label', 'Play'); savePos(); };
-audio.onended = () => { if (current) store.set(`st_pos_${current.id}`, String(audio.duration || 0)); if (sleep.mode === 'end') sleepNow(); };
+for (const el of [plainEl, fxEl]) {
+  el.onplay = () => { if (el !== audio) return; playBtn.textContent = '❚❚'; playBtn.setAttribute('aria-label', 'Pause'); amb.resume(); amb.fade(1); };
+  el.onpause = () => { if (el !== audio) return; playBtn.textContent = '▶'; playBtn.setAttribute('aria-label', 'Play'); savePos(); amb.fade(0); };
+  el.onended = () => { if (el !== audio) return; if (current) store.set(`st_pos_${current.id}`, String(el.duration || 0)); if (sleep.mode === 'end') sleepNow(); };
+  el.ontimeupdate = () => { if (el !== audio) return; tick(); if (Math.round(el.currentTime) % 5 === 0) savePos(); };
+}
+$('musicVol').oninput = () => { if (herStage) herStage.setMusicVolume($('musicVol').value / 100); };
 $('back15').onclick = () => { audio.currentTime = Math.max(0, audio.currentTime - 15); };
 $('fwd30').onclick = () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 30); };
 $('back').onclick = () => { history.length > 1 && location.hash === '#play' ? history.back() : goLibrary(); };
@@ -249,7 +281,6 @@ function tick() {
   if (!dragging && d) seek.value = String(Math.round((t / d) * 1000));
   $('tNow').textContent = fmt(t); $('tLeft').textContent = `-${fmt(Math.max(0, d - t))}`;
 }
-audio.ontimeupdate = () => { tick(); if (Math.round(audio.currentTime) % 5 === 0) savePos(); };
 function savePos() { if (current && audio.currentTime > 0) store.set(`st_pos_${current.id}`, String(audio.currentTime)); }
 
 // Speed
@@ -355,8 +386,6 @@ const amb = (() => {
 amb.init();
 for (const b of document.querySelectorAll('[data-amb]')) b.onclick = () => { menu(null, false); amb.set(b.dataset.amb); if (!audio.paused) amb.resume(); };
 $('ambVol').oninput = () => amb.volume($('ambVol').value / 100);
-audio.addEventListener('pause', () => { /* keep the rain going only while the story plays */ amb.fade(0); });
-audio.addEventListener('play', () => amb.fade(1));
 
 // Lock screen / headphones controls
 function mediaSession(s) {
@@ -399,9 +428,11 @@ async function loadPublished() {
       const row = document.createElement('div'); row.className = 'pub';
       const t = document.createElement('span'); t.textContent = s.title;
       const h = document.createElement('span'); h.className = 'h'; h.textContent = s.heart ? `💗 ${new Date(s.heart).toLocaleDateString()}` : '';
+      const fx = document.createElement('button'); fx.className = 'ghost fx'; fx.textContent = s.cues && s.cues.length ? `✨ Edit (${s.cues.length})` : '✨ Music & effects';
+      fx.onclick = () => openEditor(s, j.music || []);
       const del = document.createElement('button'); del.className = 'ghost'; del.textContent = 'Remove';
       del.onclick = async () => { if (!confirm(`Remove "${s.title}"? It goes to your Google Drive bin.`)) return; await apiPost({ action: 'remove', pin: cfg().pin, id: s.id }).catch((e) => toast(e.message)); loadPublished(); };
-      row.append(t, h, del); list.append(row);
+      row.append(t, h, fx, del); list.append(row);
     }
     if (!j.stories.length) list.innerHTML = '<p class="muted">Nothing published yet.</p>';
   } catch (e) { list.textContent = e.message; }
@@ -484,6 +515,116 @@ $('publishBtn').onclick = async () => {
     $('preview').classList.add('hidden'); $('afterRec').classList.add('hidden'); $('recBtn').disabled = false; $('recTime').textContent = '0:00'; $('fileIn').value = '';
     loadPublished(); refresh(true);
   } catch (e) { $('pubMsg').textContent = `Couldn't publish (${e.message}). Your recording is still here - try again.`; }
+  finally { btn.disabled = false; }
+};
+
+// ---- Editor (his side): music, voice effects and sounds on a published story ----------------------
+const edEl = new Audio();
+edEl.preload = 'auto';
+let edStage = null, edStory = null, edCues = [], edMusic = [], edOpenVoice = null, edTimer = null;
+const cueLabel = (c) => c.type === 'music'
+  ? (c.mood === 'off' ? '🔇 Music stops' : String(c.mood).startsWith('track:') ? `🎵 ${(edMusic.find((m) => `track:${m.id}` === c.mood) || { title: 'Song' }).title}` : `🎵 ${Stage.MOODS[c.mood] || c.mood}`)
+  : c.type === 'voice' ? `${Stage.VOICE[c.fx] || c.fx}` : `${Stage.SFX[c.sfx] || c.sfx}`;
+async function openEditor(s, music) {
+  edStory = s; edMusic = music; edCues = (s.cues || []).map((c) => ({ ...c })); edOpenVoice = null;
+  show('editor'); location.hash = 'editor';
+  $('edTitle').textContent = s.title;
+  $('edMain').classList.add('hidden'); $('edLoading').classList.remove('hidden');
+  try {
+    const blob = await getAudio(s, (f) => { $('edLoading').textContent = `Loading the recording… ${Math.round(f * 100)}%`; });
+    edEl.src = URL.createObjectURL(blob);
+    if (!edStage) edStage = new Stage(edEl, { trackUrl });
+    edStage.setCues(edCues);
+    $('edLoading').classList.add('hidden'); $('edMain').classList.remove('hidden');
+    edEl.onloadedmetadata = () => edDraw();
+    edDraw();
+  } catch (e) { $('edLoading').textContent = `Couldn't load it (${e.message}).`; }
+}
+function edDraw() {
+  const d = edEl.duration || edStory.duration || 1, t = edEl.currentTime || 0;
+  $('edNow').textContent = fmt(t); $('edLen').textContent = fmt(d);
+  $('edHead').style.left = `${(t / d) * 100}%`; $('edDone').style.width = `${(t / d) * 100}%`;
+  const marks = $('edMarks'); marks.innerHTML = '';
+  for (const c of edCues) {
+    if (c.type === 'voice') { const sp = document.createElement('div'); sp.className = 'span-voice'; sp.style.left = `${(c.t / d) * 100}%`; sp.style.width = `${(((c.end || c.t + 20) - c.t) / d) * 100}%`; marks.append(sp); }
+    const m = document.createElement('div'); m.className = `mark ${c.type}`; m.style.left = `${(c.t / d) * 100}%`;
+    m.textContent = cueLabel(c).split(' ')[0]; marks.append(m);
+  }
+  const list = $('edCues'); list.innerHTML = '';
+  if (!edCues.length) list.innerHTML = '<p class="muted small">Nothing yet - play it back and tap a button above at the right moment.</p>';
+  for (const c of edCues.slice().sort((a, b) => a.t - b.t)) {
+    const row = document.createElement('div'); row.className = 'cue';
+    const tm = document.createElement('button'); tm.className = 'tm'; tm.textContent = c.type === 'voice' ? `${fmt(c.t)}–${fmt(c.end || c.t + 20)}` : fmt(c.t);
+    tm.onclick = () => { edEl.currentTime = Math.max(0, c.t - 2); edEl.play().catch(() => {}); };
+    const lb = document.createElement('span'); lb.textContent = cueLabel(c);
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', 'Remove');
+    x.onclick = () => { edCues = edCues.filter((y) => y !== c); if (edOpenVoice === c) edOpenVoice = null; edChanged(); };
+    row.append(tm, lb, x); list.append(row);
+  }
+  $('endVoice').classList.toggle('hidden', !edOpenVoice);
+}
+function edChanged() { edStage.setCues(edCues); edDraw(); }
+edEl.onplay = () => { $('edPlay').textContent = '❚❚'; clearInterval(edTimer); edTimer = setInterval(edDraw, 250); };
+edEl.onpause = () => { $('edPlay').textContent = '▶'; clearInterval(edTimer); edDraw(); };
+$('edPlay').onclick = () => (edEl.paused ? edEl.play().catch(() => {}) : edEl.pause());
+$('edBack5').onclick = () => { edEl.currentTime = Math.max(0, edEl.currentTime - 5); edDraw(); };
+$('edFwd5').onclick = () => { edEl.currentTime = Math.min(edEl.duration || 0, edEl.currentTime + 5); edDraw(); };
+$('edLine').onclick = (e) => { const r = $('edLine').getBoundingClientRect(); edEl.currentTime = ((e.clientX - r.left) / r.width) * (edEl.duration || 0); edDraw(); };
+$('edBack').onclick = () => { edEl.pause(); show('studio'); openStudio(); };
+/** A little menu of choices; resolves with the chosen value (or null). */
+function pick(groups) {
+  return new Promise((resolve) => {
+    const m = $('pickMenu'); m.innerHTML = '';
+    for (const [head, items] of groups) {
+      if (!items.length) continue;
+      const h = document.createElement('div'); h.className = 'head'; h.textContent = head; m.append(h);
+      for (const [value, label] of items) { const b = document.createElement('button'); b.textContent = label; b.onclick = (e) => { e.stopPropagation(); m.classList.add('hidden'); resolve(value); }; m.append(b); }
+    }
+    const cancel = document.createElement('button'); cancel.textContent = 'Cancel'; cancel.className = 'muted';
+    cancel.onclick = (e) => { e.stopPropagation(); m.classList.add('hidden'); resolve(null); }; m.append(cancel);
+    m.classList.remove('hidden');
+  });
+}
+$('addMusic').onclick = async (e) => {
+  e.stopPropagation();
+  const t = edEl.currentTime || 0;
+  const v = await pick([['Moods (made live)', Object.entries(Stage.MOODS)], ['Your songs (Music folder)', edMusic.map((m) => [`track:${m.id}`, `🎵 ${m.title}`])], ['', [['off', '🔇 Stop the music']]]]);
+  if (!v) return;
+  edCues.push({ type: 'music', t: Math.round(t * 10) / 10, mood: v }); edChanged();
+};
+$('addVoice').onclick = async (e) => {
+  e.stopPropagation();
+  const t = edEl.currentTime || 0;
+  const v = await pick([['Voice effect', Object.entries(Stage.VOICE)]]);
+  if (!v) return;
+  const c = { type: 'voice', t: Math.round(t * 10) / 10, end: Math.round((t + 15) * 10) / 10, fx: v };
+  edCues.push(c); edOpenVoice = c; edChanged();
+  toast('Now tap "End the voice effect here" where it should stop (or it lasts 15 s).', 5000);
+  if (edEl.paused) edEl.play().catch(() => {});
+};
+$('endVoice').onclick = () => {
+  if (!edOpenVoice) return;
+  const t = edEl.currentTime || 0;
+  if (t > edOpenVoice.t + 0.5) edOpenVoice.end = Math.round(t * 10) / 10;
+  edOpenVoice = null; edChanged();
+};
+$('addSfx').onclick = async (e) => {
+  e.stopPropagation();
+  const t = edEl.currentTime || 0;
+  const v = await pick([['Sound', Object.entries(Stage.SFX)]]);
+  if (!v) return;
+  edCues.push({ type: 'sfx', t: Math.round(t * 10) / 10, sfx: v }); edChanged();
+  edStage.sfx(v); // hear it now
+};
+$('edSave').onclick = async () => {
+  const btn = $('edSave'); btn.disabled = true;
+  try {
+    const cues = edCues.slice().sort((a, b) => a.t - b.t);
+    await apiPost({ action: 'cues', pin: cfg().pin, id: edStory.id, cues });
+    toast('Saved - she will hear it with the music and effects 💛', 4500);
+    edStory.cues = cues;
+    refresh(true);
+  } catch (e) { toast(`Couldn't save (${e.message}).`, 5000); }
   finally { btn.disabled = false; }
 };
 
