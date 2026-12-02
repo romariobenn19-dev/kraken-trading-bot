@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#24163a">
+  <title>Story Time</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sky" aria-hidden="true"><div class="stars"></div><div class="moon"></div></div>
+
+  <!-- First time: link this app to his stories -->
+  <section id="setup" class="screen hidden">
+    <div class="card setup-card">
+      <div class="big-moon" aria-hidden="true">🌙</div>
+      <h1>Story Time</h1>
+      <p class="muted">Stories read to you, whenever you need them.</p>
+      <p>Open the link you were sent, or paste it here:</p>
+      <input id="setupLink" type="url" placeholder="Paste your Story Time link" autocomplete="off">
+      <button id="setupGo" class="primary">Connect</button>
+      <p id="setupMsg" class="muted small"></p>
+    </div>
+  </section>
+
+  <!-- The library -->
+  <section id="library" class="screen hidden">
+    <header class="top">
+      <div>
+        <h1 id="hello">Story Time</h1>
+        <p id="sub" class="muted">Stories read to you</p>
+      </div>
+      <button id="refresh" class="icon-btn" title="Check for new stories" aria-label="Check for new stories">⟳</button>
+    </header>
+    <p id="status" class="status hidden"></p>
+    <div id="continue" class="continue hidden"></div>
+    <h2 class="row-title">All stories</h2>
+    <div id="stories" class="stories"></div>
+    <p id="empty" class="empty hidden">No stories yet. When a new one is recorded, it appears here by itself. 💛</p>
+    <footer class="foot"><button id="readerBtn" class="link">🎙️ Recording stories? Open the studio</button></footer>
+  </section>
+
+  <!-- The player -->
+  <section id="player" class="screen hidden">
+    <header class="top">
+      <button id="back" class="icon-btn" aria-label="Back to stories">‹</button>
+      <span class="muted small" id="nowFrom"></span>
+      <button id="wordsBtn" class="icon-btn hidden" aria-label="Show the words" title="Read along">📖</button>
+    </header>
+    <div class="cover-wrap"><div id="cover" class="cover big"></div></div>
+    <h1 id="pTitle" class="p-title"></h1>
+    <p id="pNote" class="p-note hidden"></p>
+    <div id="pLoading" class="loading hidden"><div class="bar"><i id="pLoadBar"></i></div><span id="pLoadText">Getting the story…</span></div>
+    <div class="scrub">
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+      <div class="times"><span id="tNow">0:00</span><span id="tLeft">-0:00</span></div>
+    </div>
+    <div class="controls">
+      <button id="back15" class="ctl" aria-label="Back 15 seconds">↺<small>15</small></button>
+      <button id="play" class="ctl play" aria-label="Play">▶</button>
+      <button id="fwd30" class="ctl" aria-label="Forward 30 seconds">↻<small>30</small></button>
+    </div>
+    <div class="extras">
+      <button id="sleepBtn" class="chip">🌙 <span id="sleepText">Sleep timer</span></button>
+      <button id="ambBtn" class="chip">🌧️ <span id="ambText">Rain: off</span></button>
+      <button id="speedBtn" class="chip">⏩ <span id="speedText">1×</span></button>
+      <button id="heartBtn" class="chip heart">🤍 <span>Send a heart</span></button>
+    </div>
+    <div id="ambVolRow" class="amb-vol hidden"><span>🌧️</span><input id="ambVol" type="range" min="0" max="100" value="35" aria-label="Background sound volume"></div>
+    <div id="words" class="words hidden"></div>
+  </section>
+
+  <!-- His studio: record and publish -->
+  <section id="studio" class="screen hidden">
+    <header class="top">
+      <button id="studioBack" class="icon-btn" aria-label="Back">‹</button>
+      <h1>🎙️ Studio</h1>
+      <span></span>
+    </header>
+    <div id="pinCard" class="card hidden">
+      <p>Enter your publishing PIN (from the setup log in Google Apps Script).</p>
+      <input id="pinInput" inputmode="numeric" autocomplete="off" placeholder="PIN">
+      <button id="pinGo" class="primary">Open the studio</button>
+      <p id="pinMsg" class="muted small"></p>
+    </div>
+    <div id="studioMain" class="hidden">
+      <div class="card">
+        <label for="sTitle">Story title</label>
+        <input id="sTitle" placeholder="e.g. The Lighthouse Keeper's Letter" maxlength="120">
+        <label for="sNote">A little note for her <span class="muted">(optional)</span></label>
+        <input id="sNote" placeholder="e.g. For the cosy nights ❤️" maxlength="200">
+        <details><summary>Add the words <span class="muted">(optional, so she can read along)</span></summary>
+          <textarea id="sWords" rows="6" placeholder="Paste the story text here"></textarea></details>
+      </div>
+      <div class="card rec-card">
+        <div class="meter"><i id="meter"></i></div>
+        <div id="recTime" class="rec-time">0:00</div>
+        <div class="rec-buttons">
+          <button id="recBtn" class="primary rec">● Record</button>
+          <button id="pauseBtn" class="ghost hidden">Pause</button>
+          <button id="stopBtn" class="ghost hidden">Finish</button>
+        </div>
+        <audio id="preview" controls class="hidden"></audio>
+        <div id="afterRec" class="rec-buttons hidden">
+          <button id="redoBtn" class="ghost">Record again</button>
+          <button id="publishBtn" class="primary">Publish to her ❤️</button>
+        </div>
+        <p class="muted small">Tip: a quiet room, phone or laptop about a hand's width from your mouth. You can pause as often as you like.</p>
+        <label class="upload">or upload a recording you made elsewhere <input id="fileIn" type="file" accept="audio/*"></label>
+        <p id="pubMsg" class="muted small"></p>
+      </div>
+      <div class="card share">
+        <div><b>Her link</b> <span class="muted small">(send it to her once; it connects her app to your stories)</span></div>
+        <code id="herLink"></code>
+        <button id="copyHer" class="ghost">Copy</button>
+      </div>
+      <h2 class="row-title">Published</h2>
+      <div id="pubList" class="pub-list"></div>
+    </div>
+  </section>
+
+  <!-- Sleep timer choices -->
+  <div id="sleepMenu" class="menu hidden" role="dialog" aria-label="Sleep timer">
+    <button data-sleep="0">Off</button><button data-sleep="15">15 minutes</button><button data-sleep="30">30 minutes</button>
+    <button data-sleep="60">1 hour</button><button data-sleep="end">End of this story</button>
+  </div>
+  <div id="ambMenu" class="menu hidden" role="dialog" aria-label="Background sound">
+    <button data-amb="off">Off</button><button data-amb="rain">🌧️ Rain</button><button data-amb="fire">🔥 Fireplace</button><button data-amb="waves">🌊 Waves</button>
+  </div>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <audio id="audio" preload="auto"></audio>
+  <script src="app.js"></script>
+</body>
+</html>
