@@ -8,6 +8,12 @@ your laptop is off.
   from the lock screen), rain / fireplace / waves under your voice, read-along words, send a heart.
 - **Your side (the studio):** record in the app (pause as often as you like, listen back, record again)
   or upload a recording, add a title and a little note, publish. You see her hearts.
+- **Music & effects:** on any published story, tap **✨ Music & effects**, play it back, and at the right
+  moments tap 🎵 *Music from here* (moods made live: sleepy, romantic, cosy, magical, mystery, adventure,
+  or your own songs), 🎭 *Voice effect from here* (giant, fairy, big hall, dreamy echo, phone/radio, close
+  whisper) or 💥 *Sound here* (thunder, rain, wind, waves, heartbeat, knock, chimes, footsteps, birds).
+  **Save for her** and she hears it all in time with your voice. Real songs: put music files in the
+  **Music** folder inside your Story Time folder in Google Drive.
 
 Your recordings live in a private folder in **your Google Drive** ("Story Time"). A small Google Apps
 Script hands them to her app. Nothing is public: her app needs her listening code, and publishing
@@ -42,6 +48,7 @@ A picture with the same name becomes its cover, and a text file with the same na
 
 ## Good to know
 - Recordings are about 0.5 MB a minute, so a 20-minute story is about 10 MB. Google gives you 15 GB free.
-- If you ever change the script, deploy it again with **Deploy → Manage deployments → Edit → New version**
+- **Updating the script** (e.g. for music & effects): paste the new `Code.gs` over the old one, Save, run
+  `setup` once (it adds the Music folder), then deploy again with **Deploy → Manage deployments → Edit → New version**
   (that keeps the same link).
 - The app itself is hosted free on GitHub Pages (branch `storytime-site`).

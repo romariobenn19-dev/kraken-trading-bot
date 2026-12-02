@@ -131,3 +131,25 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 .share { display: grid; gap: 8px; }
 .share code { word-break: break-all; font-size: 13px; color: var(--muted); background: rgba(0, 0, 0, .25); border-radius: 10px; padding: 8px 10px; }
 .share button { justify-self: start; }
+
+/* Editor */
+.ed-title { text-align: center; font-size: 22px; margin: 0 0 12px; }
+.center { text-align: center; }
+.timeline { position: relative; height: 54px; border-radius: 14px; background: rgba(0, 0, 0, .3); border: 1px solid var(--line); cursor: pointer; overflow: hidden; margin-bottom: 6px; }
+.timeline .done { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(240, 143, 174, .16); }
+.timeline .headline { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--gold); box-shadow: 0 0 8px var(--gold); left: 0; }
+.mark { position: absolute; font-size: 15px; transform: translateX(-50%); line-height: 1; pointer-events: none; }
+.mark.music { top: 4px; } .mark.sfx { top: 18px; } .mark.voice { top: 34px; }
+.span-voice { position: absolute; top: 36px; height: 12px; border-radius: 6px; background: rgba(182, 156, 255, .45); pointer-events: none; }
+.small-ctl .ctl { width: 52px; height: 52px; } .small-ctl .ctl.play { width: 68px; height: 68px; }
+.add-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.end-voice { display: block; margin: 12px auto 0; }
+.cue-list { display: grid; gap: 6px; margin-top: 10px; }
+.cue { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; background: rgba(0, 0, 0, .2); border-radius: 12px; padding: 6px 8px; }
+.cue .tm { border: 0; background: var(--panel-2); border-radius: 8px; padding: 4px 8px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.cue .x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 18px; }
+.primary.wide { display: block; width: 100%; margin: 4px 0 10px; }
+.menu.pick { max-height: 70vh; overflow: auto; }
+.menu .head { color: var(--muted); font-size: 13px; padding: 6px 16px 2px; }
+.pub .fx { white-space: nowrap; }
+@media (max-width: 520px) { .pub { grid-template-columns: 1fr auto; } .pub .h { grid-column: 1 / -1; } }

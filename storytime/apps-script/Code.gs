@@ -27,6 +27,7 @@ function setup() {
     folder.setDescription('Your recorded stories for the Story Time app. Add audio files here (or publish from the app).');
     p.setProperty('FOLDER_ID', folder.getId());
   }
+  musicFolder_(); // the "Music" folder inside it, for real songs
   if (!p.getProperty('LISTEN_CODE')) p.setProperty('LISTEN_CODE', randomCode_(12));
   if (!p.getProperty('PIN')) p.setProperty('PIN', String(Math.floor(100000 + Math.random() * 900000)));
   Logger.log('Story Time is ready.');
@@ -63,6 +64,20 @@ function json_(o) {
 }
 
 function folder_() { return DriveApp.getFolderById(props_().getProperty('FOLDER_ID')); }
+/** "Music" inside the Story Time folder: songs to use as background music. */
+function musicFolder_() {
+  var it = folder_().getFoldersByName('Music');
+  if (it.hasNext()) return it.next();
+  var m = folder_().createFolder('Music');
+  m.setDescription('Background music for Story Time (e.g. free tracks from Pixabay Music).');
+  return m;
+}
+/** Is this file in the Story Time folder (or its Music folder)? */
+function ours_(f) {
+  var fid = props_().getProperty('FOLDER_ID'), mid = musicFolder_().getId(), parents = f.getParents();
+  while (parents.hasNext()) { var id = parents.next().getId(); if (id === fid || id === mid) return true; }
+  return false;
+}
 
 function hearts_() {
   try { return JSON.parse(props_().getProperty('HEARTS') || '{}'); } catch (e) { return {}; }
@@ -75,6 +90,7 @@ function list_() {
     var f = files.next();
     if (f.isTrashed()) continue;
     var name = f.getName(), base = name.replace(/\.[^.]+$/, ''), type = f.getMimeType() || '';
+    if (/\.cues\.json$/i.test(name)) { (extras[name.replace(/\.cues\.json$/i, '')] = extras[name.replace(/\.cues\.json$/i, '')] || {}).cues = f; continue; }
     if (/^audio\//.test(type) || /\.(m4a|mp3|ogg|opus|webm|wav|aac)$/i.test(name)) audio.push(f);
     else if (/^image\//.test(type)) (extras[base] = extras[base] || {}).cover = f.getId();
     else if (/^text\//.test(type) || type === MimeType.GOOGLE_DOCS) (extras[base] = extras[base] || {}).text = f;
@@ -87,12 +103,14 @@ function list_() {
       try { words = ex.text.getMimeType() === MimeType.GOOGLE_DOCS ? DocumentApp.openById(ex.text.getId()).getBody().getText() : ex.text.getBlob().getDataAsString(); }
       catch (e) { words = ''; }
     }
+    var cues = [];
+    if (ex.cues) { try { cues = JSON.parse(ex.cues.getBlob().getDataAsString()) || []; } catch (e) { cues = []; } }
     var info = {};
     try { info = JSON.parse(f.getDescription() || '{}'); } catch (e) { info = { note: f.getDescription() || '' }; }
     return {
       id: f.getId(), title: info.title || base, note: info.note || '', size: f.getSize(),
       type: f.getMimeType(), added: f.getDateCreated().getTime(), cover: ex.cover || null,
-      words: words.slice(0, 200000), duration: info.duration || null, heart: hearts[f.getId()] || null,
+      words: words.slice(0, 200000), duration: info.duration || null, heart: hearts[f.getId()] || null, cues: cues,
     };
   });
   out.sort(function (a, b) { return b.added - a.added; });
@@ -104,14 +122,13 @@ function doGet(e) {
   if (!p.getProperty('FOLDER_ID')) return json_({ error: 'Run setup first.' });
   if (q.code !== p.getProperty('LISTEN_CODE') && q.pin !== p.getProperty('PIN')) return json_({ error: 'Wrong code' });
   if (q.action === 'list') {
-    return json_({ reader: p.getProperty('READER') || '', listener: p.getProperty('LISTENER') || '', stories: list_() });
+    var music = [], mf = musicFolder_().getFiles();
+    while (mf.hasNext()) { var m = mf.next(); if (!m.isTrashed() && (/^audio\//.test(m.getMimeType() || '') || /\.(m4a|mp3|ogg|opus|webm|wav|aac)$/i.test(m.getName()))) music.push({ id: m.getId(), title: m.getName().replace(/\.[^.]+$/, '') }); }
+    return json_({ reader: p.getProperty('READER') || '', listener: p.getProperty('LISTENER') || '', stories: list_(), music: music });
   }
   if (q.action === 'piece' || q.action === 'cover') {
     var f = DriveApp.getFileById(q.id);
-    // Only files in the Story Time folder.
-    var parents = f.getParents(), ok = false, fid = p.getProperty('FOLDER_ID');
-    while (parents.hasNext()) if (parents.next().getId() === fid) ok = true;
-    if (!ok) return json_({ error: 'Not a story' });
+    if (!ours_(f)) return json_({ error: 'Not a story' }); // only files in the Story Time folder
     var bytes = f.getBlob().getBytes();
     var start = Number(q.start) || 0, end = Math.min(bytes.length, start + CHUNK);
     return json_({ total: bytes.length, start: start, type: f.getMimeType(), data: Utilities.base64Encode(bytes.slice(start, end)) });
@@ -134,6 +151,15 @@ function doPost(e) {
     return json_({ ok: true });
   }
   if (b.pin !== p.getProperty('PIN')) return json_({ error: 'Wrong PIN' });
+  if (b.action === 'cues') {
+    // The music, voice effects and sounds placed on a story (saved next to it as "<name>.cues.json").
+    var sf = DriveApp.getFileById(b.id);
+    if (!ours_(sf)) return json_({ error: 'Not a story' });
+    var cname = sf.getName().replace(/\.[^.]+$/, '') + '.cues.json', content = JSON.stringify(b.cues || []);
+    var existing = folder_().getFilesByName(cname);
+    if (existing.hasNext()) existing.next().setContent(content); else folder_().createFile(cname, content, 'application/json');
+    return json_({ ok: true });
+  }
   if (b.action === 'remove') {
     var f = DriveApp.getFileById(b.id); f.setTrashed(true);
     return json_({ ok: true });

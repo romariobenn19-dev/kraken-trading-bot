@@ -1,0 +1,297 @@
+/* Story Time - the sound stage: background music by mood, effects on the voice, and sound effects,
+ * all made live in the browser (no files needed) and kept in time with the recording.
+ *
+ *   const stage = new Stage(audioElement, { trackUrl: (id) => Promise<url> });
+ *   stage.setCues([{ t, type: 'music', mood }, { t, end, type: 'voice', fx }, { t, type: 'sfx', sfx }]);
+ *
+ * Moods:   sleepy romantic cosy magical mystery adventure off, or 'track:<id>' (a real music file)
+ * Voice:   giant fairy hall dream phone whisper
+ * Sounds:  thunder rain wind waves heartbeat knock chimes footsteps birds
+ */
+'use strict';
+(function () {
+  const MOODS = {
+    sleepy: { label: '🌙 Sleepy', chords: [[53, 57, 60, 64], [50, 53, 57, 60], [46, 50, 53, 57], [48, 52, 55, 60]], bar: 9, cut: 900, notes: 0.18, oct: 72, vol: 0.55 },
+    romantic: { label: '💗 Romantic', chords: [[48, 52, 55, 59], [45, 48, 52, 55], [41, 45, 48, 52], [43, 47, 50, 57]], bar: 7, cut: 1500, notes: 0.45, oct: 72, vol: 0.6 },
+    cosy: { label: '🏡 Cosy', chords: [[43, 47, 50, 57], [40, 43, 47, 50], [48, 52, 55, 62], [50, 54, 57, 64]], bar: 6, cut: 1300, notes: 0.35, oct: 67, vol: 0.6 },
+    magical: { label: '🔮 Magical', chords: [[48, 52, 55, 59, 66], [50, 54, 57, 62], [52, 55, 59, 66], [45, 52, 57, 59]], bar: 6, cut: 2600, notes: 0.8, oct: 79, vol: 0.5 },
+    mystery: { label: '🕯️ Mystery', chords: [[45, 48, 52, 59], [41, 45, 48, 55], [38, 45, 50, 53], [40, 44, 47, 53]], bar: 8, cut: 800, notes: 0.22, oct: 69, vol: 0.6, minor: true },
+    adventure: { label: '⛵ Adventure', chords: [[50, 54, 57, 62], [45, 49, 52, 57], [47, 50, 54, 59], [43, 47, 50, 55]], bar: 4, cut: 2000, notes: 0.6, oct: 74, vol: 0.55, pulse: true },
+  };
+  const VOICE = {
+    giant: '🗣️ Giant / deep', fairy: '🧚 Tiny / fairy', hall: '🏰 Big hall / cave', dream: '💭 Dreamy echo', phone: '📞 Phone / old radio', whisper: '🤫 Close whisper',
+  };
+  const SFX = {
+    thunder: '⛈️ Thunder', rain: '🌧️ Rain begins', wind: '🌬️ Wind', waves: '🌊 Waves', heartbeat: '💓 Heartbeat', knock: '🚪 Knock knock',
+    chimes: '🔔 Chimes', footsteps: '👣 Footsteps', birds: '🐦 Birdsong',
+  };
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  // A pitch shifter (two crossfaded taps on a moving delay line): lower = bigger, higher = smaller.
+  const PITCH_WORKLET = `
+  class Pitch extends AudioWorkletProcessor {
+    static get parameterDescriptors() { return [{ name: 'ratio', defaultValue: 1 }]; }
+    constructor() { super(); this.size = 4096; this.buf = new Float32Array(this.size * 2); this.w = 0; this.phase = 0; this.win = 0.06 * sampleRate; }
+    process(inputs, outputs, params) {
+      const inp = inputs[0][0], out = outputs[0][0];
+      if (!out) return true;
+      const ratio = params.ratio[0], n = this.buf.length, win = this.win;
+      for (let i = 0; i < out.length; i++) {
+        this.buf[this.w] = inp ? inp[i] : 0;
+        this.phase = (this.phase + (1 - ratio) / win + 1) % 1;
+        let y = 0;
+        for (const off of [0, 0.5]) {
+          const ph = (this.phase + off) % 1, d = ph * win + 2;
+          let r = this.w - d; while (r < 0) r += n;
+          const i0 = Math.floor(r), f = r - i0, a = this.buf[i0 % n], b = this.buf[(i0 + 1) % n];
+          y += (a + (b - a) * f) * Math.sin(Math.PI * ph);
+        }
+        out[i] = y * 0.75;
+        this.w = (this.w + 1) % n;
+      }
+      for (let c = 1; c < outputs[0].length; c++) outputs[0][c].set(out);
+      return true;
+    }
+  }
+  registerProcessor('st-pitch', Pitch);`;
+
+  let shared = null; // one AudioContext for the page
+  function context() {
+    if (!shared) shared = new (window.AudioContext || window.webkitAudioContext)();
+    return shared;
+  }
+  function impulse(ctx, seconds, decay) {
+    const len = Math.floor(ctx.sampleRate * seconds), b = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
+    return b;
+  }
+  function noiseBuf(ctx, seconds) {
+    const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+
+  class Stage {
+    constructor(el, opts = {}) {
+      this.el = el; this.opts = opts; this.cues = []; this.ready = this.build();
+      this.musicNow = null; this.voiceNow = 'none'; this.lastT = 0; this.raf = 0;
+    }
+    async build() {
+      const ctx = this.ctx = context();
+      try {
+        if (!Stage.worklet) Stage.worklet = ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([PITCH_WORKLET], { type: 'text/javascript' })));
+        await Stage.worklet; this.pitchOk = true;
+      } catch { this.pitchOk = false; }
+      this.master = ctx.createGain(); this.master.connect(ctx.destination);
+      this.src = ctx.createMediaElementSource(this.el);
+      // Voice: a dry path plus one path per effect; only the active one is turned up.
+      this.voiceOut = ctx.createGain(); this.voiceOut.connect(this.master);
+      this.paths = {};
+      const path = (name, build) => { const g = ctx.createGain(); g.gain.value = name === 'none' ? 1 : 0; const out = build(); this.src.connect(out.in); out.out.connect(g); g.connect(this.voiceOut); this.paths[name] = g; };
+      path('none', () => { const g = ctx.createGain(); return { in: g, out: g }; });
+      const reverb = (sec, dec, wet) => { const inp = ctx.createGain(), out = ctx.createGain(), cv = ctx.createConvolver(), w = ctx.createGain(); cv.buffer = impulse(ctx, sec, dec); w.gain.value = wet; inp.connect(out); inp.connect(cv).connect(w).connect(out); return { in: inp, out }; };
+      const pitch = (ratio, after) => {
+        const inp = ctx.createGain();
+        let node = inp;
+        if (this.pitchOk) { node = new AudioWorkletNode(ctx, 'st-pitch'); node.parameters.get('ratio').value = ratio; inp.connect(node); }
+        const tail = after(); node.connect(tail.in); return { in: inp, out: tail.out };
+      };
+      path('giant', () => pitch(0.74, () => { const lp = ctx.createBiquadFilter(); lp.type = 'lowshelf'; lp.frequency.value = 220; lp.gain.value = 6; const r = reverb(1.6, 3, 0.25); lp.connect(r.in); return { in: lp, out: r.out }; }));
+      path('fairy', () => pitch(1.38, () => { const inp = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(1), fb = ctx.createGain(), hp = ctx.createBiquadFilter(); d.delayTime.value = 0.18; fb.gain.value = 0.3; hp.type = 'highpass'; hp.frequency.value = 400; inp.connect(hp).connect(out); hp.connect(d).connect(fb).connect(d); fb.connect(out); return { in: inp, out }; }));
+      path('hall', () => reverb(3.2, 2.2, 0.75));
+      path('dream', () => { const inp = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(2), fb = ctx.createGain(), lp = ctx.createBiquadFilter(); d.delayTime.value = 0.32; fb.gain.value = 0.48; lp.type = 'lowpass'; lp.frequency.value = 2200; inp.connect(out); inp.connect(d); d.connect(lp).connect(fb).connect(d); fb.connect(out); const r = reverb(2.5, 2.5, 0.5); out.connect(r.in); return { in: inp, out: r.out }; });
+      path('phone', () => { const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), ws = ctx.createWaveShaper(), g = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 380; lp.type = 'lowpass'; lp.frequency.value = 3200; const c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 2.5); } ws.curve = c; g.gain.value = 0.9; hp.connect(lp).connect(ws).connect(g); return { in: hp, out: g }; });
+      path('whisper', () => { const ls = ctx.createBiquadFilter(), pk = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor(), g = ctx.createGain(); ls.type = 'lowshelf'; ls.frequency.value = 250; ls.gain.value = 5; pk.type = 'peaking'; pk.frequency.value = 5000; pk.gain.value = 3; comp.threshold.value = -30; comp.ratio.value = 4; g.gain.value = 1.15; ls.connect(pk).connect(comp).connect(g); return { in: ls, out: g }; });
+      // Music sits under the voice and dips while he speaks.
+      this.musicBus = ctx.createGain(); this.musicBus.gain.value = 0; this.musicBus.connect(this.master);
+      this.musicLevel = Number(localStorage.getItem('st_musicvol') || 30) / 100;
+      this.duck = ctx.createAnalyser(); this.duck.fftSize = 1024; this.src.connect(this.duck);
+      this.duckData = new Float32Array(this.duck.fftSize);
+      this.reverbBus = ctx.createConvolver(); this.reverbBus.buffer = impulse(ctx, 3.5, 2.6); this.reverbBus.connect(this.musicBus);
+      this.sfxBus = ctx.createGain(); this.sfxBus.gain.value = 0.8; this.sfxBus.connect(this.master);
+      const on = () => this.start(), off = () => this.stop();
+      this.el.addEventListener('play', on); this.el.addEventListener('pause', off); this.el.addEventListener('ended', off);
+      this.el.addEventListener('seeked', () => { this.lastT = this.el.currentTime; this.apply(true); });
+      if (!this.el.paused) this.start(); // it may have started playing while this was being set up
+    }
+    setCues(cues) {
+    this.cues = (cues || []).slice().sort((a, b) => a.t - b.t); this.lastT = this.el.currentTime || 0;
+    this.musicNow = undefined; // re-check the music for the new story
+    this.apply(true);
+    if (!this.el.paused && this.ctx) this.start();
+  }
+    setMusicVolume(v) { this.musicLevel = v; try { localStorage.setItem('st_musicvol', String(Math.round(v * 100))); } catch { /* ignore */ } }
+    async start() {
+      await this.ready;
+      if (this.ctx.state === 'suspended') await this.ctx.resume().catch(() => {});
+      this.apply(true);
+      cancelAnimationFrame(this.raf);
+      clearInterval(this.timer);
+      // (An interval too, so it keeps time when the screen dims and animation frames stop.)
+      this.timer = setInterval(() => this.tick(), 120);
+    }
+    stop() { clearInterval(this.timer); if (this.music) this.fadeMusic(null); }
+    /** What should be happening at time t. */
+    stateAt(t) {
+      let music = null, voice = 'none';
+      for (const c of this.cues) {
+        if (c.t > t) break;
+        if (c.type === 'music') music = c.mood === 'off' ? null : c.mood;
+        if (c.type === 'voice' && t < (c.end || c.t + 20)) voice = c.fx;
+      }
+      return { music, voice };
+    }
+    apply(jump) {
+      if (!this.paths) return;
+      const t = this.el.currentTime || 0, s = this.stateAt(t);
+      if (s.voice !== this.voiceNow) this.setVoice(s.voice, jump ? 0.02 : 0.25);
+      if (!this.el.paused && s.music !== this.musicNow) this.fadeMusic(s.music);
+    }
+    tick() {
+      const t = this.el.currentTime || 0;
+      // Sound effects whose moment just passed (not when jumping around).
+      if (t > this.lastT && t - this.lastT < 1.5) for (const c of this.cues) if (c.type === 'sfx' && c.t > this.lastT && c.t <= t) this.sfx(c.sfx);
+      this.lastT = t;
+      this.apply(false);
+      // Duck the music under his voice.
+      if (this.music) {
+        this.duck.getFloatTimeDomainData(this.duckData);
+        let rms = 0; for (const v of this.duckData) rms += v * v; rms = Math.sqrt(rms / this.duckData.length);
+        const target = this.musicLevel * (rms > 0.02 ? 0.55 : 1);
+        this.musicBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
+      }
+    }
+    setVoice(fx, secs) {
+      const now = this.ctx.currentTime;
+      for (const [name, g] of Object.entries(this.paths)) g.gain.setTargetAtTime(name === fx ? 1 : 0, now, secs / 3);
+      this.voiceNow = fx;
+    }
+
+    // ---- Music --------------------------------------------------------------------------------
+    fadeMusic(mood) {
+      const ctx = this.ctx, now = ctx.currentTime;
+      if (this.music) { const old = this.music; old.stop(now + 3); }
+      this.music = null; this.musicNow = mood;
+      if (!mood) return;
+      this.musicBus.gain.setTargetAtTime(this.musicLevel, now, 0.8);
+      this.music = String(mood).startsWith('track:') ? this.track(mood.slice(6)) : this.synth(MOODS[mood] || MOODS.cosy);
+    }
+    /** A real music file (from his Drive "Music" folder), looped softly. */
+    track(id) {
+      const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; g.connect(this.musicBus);
+      let src = null, stopped = false;
+      (async () => {
+        try {
+          const url = await this.opts.trackUrl(id);
+          const buf = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+          if (stopped) return;
+          src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(g); src.start();
+          g.gain.setTargetAtTime(0.8, ctx.currentTime, 1);
+        } catch { /* no music */ }
+      })();
+      return { stop: (when) => { stopped = true; g.gain.setTargetAtTime(0, ctx.currentTime, 1); if (src) src.stop(when + 1); } };
+    }
+    /** Gentle generated music: warm pads changing chord, with soft chime / piano-like notes. */
+    synth(m) {
+      const ctx = this.ctx, out = ctx.createGain(); out.gain.value = 0; out.connect(this.musicBus);
+      out.connect(this.reverbBus);
+      out.gain.setTargetAtTime(m.vol, ctx.currentTime, 1.2);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = m.cut; lp.Q.value = 0.4; lp.connect(out);
+      let bar = 0, next = ctx.currentTime + 0.05, alive = true;
+      const live = [];
+      const pad = (notes, at, dur) => {
+        for (const n of notes) for (const det of [-6, 5]) {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = m.minor ? 'triangle' : 'sawtooth'; o.frequency.value = hz(n); o.detune.value = det;
+          g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.035, at + dur * 0.35); g.gain.linearRampToValueAtTime(0, at + dur * 1.08);
+          o.connect(g).connect(lp); o.start(at); o.stop(at + dur * 1.1); live.push(o);
+        }
+      };
+      const bell = (n, at, v = 0.12) => {
+        const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = hz(n); o2.frequency.value = hz(n) * 2.001;
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, at + 3.2);
+        const g2 = ctx.createGain(); g2.gain.value = 0.25;
+        o.connect(g); o2.connect(g2).connect(g); g.connect(out);
+        o.start(at); o2.start(at); o.stop(at + 3.3); o2.stop(at + 3.3); live.push(o, o2);
+      };
+      const schedule = () => {
+        if (!alive) return;
+        while (next < ctx.currentTime + 1.5) {
+          const chord = m.chords[bar % m.chords.length];
+          pad(chord, next, m.bar);
+          // Melody notes from the chord, here and there.
+          const steps = m.pulse ? 8 : 4;
+          for (let i = 0; i < steps; i++) {
+            const at = next + (m.bar / steps) * i;
+            if (m.pulse ? i % 2 === 0 || Math.random() < m.notes * 0.4 : Math.random() < m.notes) {
+              const n = chord[Math.floor(Math.random() * chord.length)] % 12 + m.oct + (Math.random() < 0.3 ? 12 : 0);
+              bell(n, at, m.pulse ? 0.07 : 0.11);
+            }
+          }
+          next += m.bar; bar++;
+        }
+      };
+      schedule();
+      const timer = setInterval(schedule, 400);
+      return {
+        stop: (when) => {
+          alive = false; clearInterval(timer);
+          out.gain.setTargetAtTime(0, ctx.currentTime, 1);
+          setTimeout(() => { for (const o of live) { try { o.stop(); } catch { /* done */ } } out.disconnect(); }, Math.max(0, (when - ctx.currentTime) * 1000) + 3000);
+        },
+      };
+    }
+
+    // ---- Sound effects --------------------------------------------------------------------------
+    sfx(kind) {
+      const ctx = this.ctx, now = ctx.currentTime, out = this.sfxBus;
+      const noise = (dur, filter, freq, q, env) => {
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx, dur);
+        const f = ctx.createBiquadFilter(); f.type = filter; f.frequency.value = freq; f.Q.value = q || 0.7;
+        const g = ctx.createGain(); env(g.gain, f.frequency);
+        s.connect(f).connect(g).connect(out); s.start(now); s.stop(now + dur);
+      };
+      const tone = (freq, at, dur, vol, type = 'sine', bend = 1) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(freq, at); o.frequency.exponentialRampToValueAtTime(freq * bend, at + dur);
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, at + dur);
+        o.connect(g).connect(out); o.start(at); o.stop(at + dur + 0.05);
+      };
+      switch (kind) {
+        case 'thunder':
+          noise(4.5, 'lowpass', 900, 0.5, (g, f) => { g.setValueAtTime(0, now); g.linearRampToValueAtTime(1, now + 0.08); g.exponentialRampToValueAtTime(0.4, now + 0.6); g.linearRampToValueAtTime(0.6, now + 1.1); g.exponentialRampToValueAtTime(0.001, now + 4.4); f.setValueAtTime(1400, now); f.exponentialRampToValueAtTime(120, now + 3); });
+          break;
+        case 'rain':
+          noise(8, 'bandpass', 2400, 0.4, (g) => { g.setValueAtTime(0, now); g.linearRampToValueAtTime(0.35, now + 3); g.linearRampToValueAtTime(0.3, now + 6); g.linearRampToValueAtTime(0, now + 8); });
+          break;
+        case 'wind':
+          noise(6, 'bandpass', 500, 2, (g, f) => { g.setValueAtTime(0, now); g.linearRampToValueAtTime(0.5, now + 2); g.linearRampToValueAtTime(0, now + 6); f.setValueAtTime(300, now); f.linearRampToValueAtTime(1100, now + 2.5); f.linearRampToValueAtTime(400, now + 6); });
+          break;
+        case 'waves':
+          for (const off of [0, 3.2]) { const at = now + off; const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx, 3.6); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(300, at); f.linearRampToValueAtTime(1600, at + 1.6); f.linearRampToValueAtTime(400, at + 3.5); const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.45, at + 1.5); g.gain.linearRampToValueAtTime(0, at + 3.5); s.connect(f).connect(g).connect(out); s.start(at); s.stop(at + 3.6); }
+          break;
+        case 'heartbeat':
+          for (let i = 0; i < 5; i++) { const at = now + i * 0.85; tone(55, at, 0.18, 0.8, 'sine', 0.6); tone(50, at + 0.22, 0.2, 0.6, 'sine', 0.6); }
+          break;
+        case 'knock':
+          for (const off of [0, 0.22, 0.44]) { const at = now + off; tone(180, at, 0.09, 0.7, 'triangle', 0.5); }
+          break;
+        case 'chimes':
+          [84, 88, 91, 96, 91].forEach((n, i) => tone(hz(n), now + i * 0.28, 2.5, 0.12, 'sine'));
+          break;
+        case 'footsteps':
+          for (let i = 0; i < 6; i++) { const at = now + i * 0.55; const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx, 0.12); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600; const g = ctx.createGain(); g.gain.setValueAtTime(0.6, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.11); s.connect(f).connect(g).connect(out); s.start(at); }
+          break;
+        case 'birds':
+          for (let i = 0; i < 7; i++) { const at = now + i * 0.35 + Math.random() * 0.2; tone(2600 + Math.random() * 900, at, 0.12, 0.08, 'sine', 1.35); }
+          break;
+        default:
+      }
+    }
+  }
+  Stage.MOODS = Object.fromEntries(Object.entries(MOODS).map(([k, v]) => [k, v.label]));
+  Stage.VOICE = VOICE;
+  Stage.SFX = SFX;
+  Stage.context = context;
+  window.Stage = Stage;
+})();

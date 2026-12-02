@@ -69,6 +69,7 @@
       <button id="speedBtn" class="chip">⏩ <span id="speedText">1×</span></button>
       <button id="heartBtn" class="chip heart">🤍 <span>Send a heart</span></button>
     </div>
+    <div id="musicVolRow" class="amb-vol hidden"><span>🎵</span><input id="musicVol" type="range" min="0" max="100" value="30" aria-label="Music volume"></div>
     <div id="ambVolRow" class="amb-vol hidden"><span>🌧️</span><input id="ambVol" type="range" min="0" max="100" value="35" aria-label="Background sound volume"></div>
     <div id="words" class="words hidden"></div>
   </section>
@@ -122,6 +123,42 @@
     </div>
   </section>
 
+  <!-- His editor: music, voice effects and sounds on a published story -->
+  <section id="editor" class="screen hidden">
+    <header class="top">
+      <button id="edBack" class="icon-btn" aria-label="Back to the studio">‹</button>
+      <h1>✨ Music &amp; effects</h1>
+      <span></span>
+    </header>
+    <h2 id="edTitle" class="ed-title"></h2>
+    <p id="edLoading" class="muted">Loading the recording…</p>
+    <div id="edMain" class="hidden">
+      <div class="card">
+        <div id="edLine" class="timeline" title="Tap to jump"><div id="edDone" class="done"></div><div id="edMarks"></div><div id="edHead" class="headline"></div></div>
+        <div class="times"><span id="edNow">0:00</span><span id="edLen">0:00</span></div>
+        <div class="controls small-ctl">
+          <button id="edBack5" class="ctl" aria-label="Back 5 seconds">↺<small>5</small></button>
+          <button id="edPlay" class="ctl play" aria-label="Play">▶</button>
+          <button id="edFwd5" class="ctl" aria-label="Forward 5 seconds">↻<small>5</small></button>
+        </div>
+        <p class="muted small center">Play it back, and at the moment something should happen, tap:</p>
+        <div class="add-row">
+          <button id="addMusic" class="chip">🎵 Music from here</button>
+          <button id="addVoice" class="chip">🎭 Voice effect from here</button>
+          <button id="addSfx" class="chip">💥 Sound here</button>
+        </div>
+        <button id="endVoice" class="primary end-voice hidden">⏹ End the voice effect here</button>
+      </div>
+      <div class="card">
+        <b>In this story</b> <span class="muted small">(tap a time to hear it)</span>
+        <div id="edCues" class="cue-list"></div>
+      </div>
+      <button id="edSave" class="primary wide">Save for her ❤️</button>
+      <p class="muted small center">Real songs: put music files in the <b>Music</b> folder inside your Story Time folder in Google Drive (e.g. free tracks from Pixabay Music). They show up in the music list.</p>
+    </div>
+  </section>
+  <div id="pickMenu" class="menu pick hidden" role="dialog" aria-label="Choose"></div>
+
   <!-- Sleep timer choices -->
   <div id="sleepMenu" class="menu hidden" role="dialog" aria-label="Sleep timer">
     <button data-sleep="0">Off</button><button data-sleep="15">15 minutes</button><button data-sleep="30">30 minutes</button>
@@ -132,6 +169,7 @@
   </div>
   <div id="toast" class="toast hidden" role="status"></div>
   <audio id="audio" preload="auto"></audio>
+  <script src="stage.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
