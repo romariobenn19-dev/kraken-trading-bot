@@ -1496,6 +1496,31 @@ $('useHere').onclick = () => location.reload();
 
 // ---- Install as an app ------------------------------------------------------------
 let installPrompt = null;
+// ---- Keep it smooth: cartoon pictures only animate while they're on screen ------------------
+// (Each blinking eye or wagging tail makes the browser redraw its whole picture every frame,
+// textures included. Off-screen ones were doing that for nothing.)
+(() => {
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    // (tiny ones, like the faces in name bubbles, stay still: a blink that small isn't seen anyway)
+    for (const e of entries) e.target.classList.toggle('mn-off', !e.isIntersecting || (e.boundingClientRect.width > 0 && e.boundingClientRect.width < 56 && !e.target.closest('.react, .floater')));
+  }, { rootMargin: '120px' });
+  const watch = (root) => {
+    for (const svg of root.querySelectorAll ? root.querySelectorAll('svg:not([data-io])') : []) {
+      if (svg.parentElement && svg.parentElement.closest('svg')) continue; // only whole pictures
+      svg.setAttribute('data-io', '');
+      io.observe(svg);
+    }
+  };
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; watch(document.body); });
+  }).observe(document.body, { childList: true, subtree: true });
+  watch(document.body);
+})();
+
 if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('/sw.js').catch(() => { /* not critical */ });
 }

@@ -1129,3 +1129,5 @@ video.cuddle-tv { transition: transform 1.2s cubic-bezier(.4, 0, .2, 1); }
 .dl-rec { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #e8c36a; color: #3a2a10; font-size: 11px; font-weight: 700; vertical-align: middle; }
 .dl-auto { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: var(--panel-2); cursor: pointer; }
 .dl-auto input { margin-top: 3px; width: 18px; height: 18px; accent-color: #c9a24f; }
+/* pictures scrolled out of sight stop animating (app.js) */
+svg.mn-off, svg.mn-off * { animation-play-state: paused !important; }
