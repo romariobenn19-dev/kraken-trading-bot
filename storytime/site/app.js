@@ -764,16 +764,26 @@ let enhancedCache = null;
 async function finalRecording() {
   if (!$('enhOn').checked || !window.Enhance) return { blob: recBlob, enhanced: false };
   if (enhancedCache && enhancedCache.src === recBlob) return enhancedCache;
-  const msg = $('pubMsg');
+  const msg = $('pubMsg'), btns = [$('previewFx'), $('publishBtn')], labels = btns.map((b) => b.textContent);
+  btns.forEach((b) => { b.disabled = true; });
   try {
     const t0 = Date.now();
-    const r = await Enhance.run(recBlob, (step, f) => { msg.textContent = `✨ ${step}${f > 0 && f < 1 ? ` ${Math.round(f * 100)}%` : ''}`; });
+    // Progress on the button itself (and a safety net: never hang - go out as recorded instead).
+    const work = Enhance.run(recBlob, (step, f) => {
+      const txt = `✨ ${step}${f > 0 && f < 1 ? ` ${Math.round(f * 100)}%` : ''}`;
+      msg.textContent = txt; $('previewFx').textContent = txt.length > 34 ? `✨ Enhancing… ${f > 0 && f < 1 ? `${Math.round(f * 100)}%` : ''}` : txt;
+    });
+    const limit = Math.max(120000, (recDur || 60) * 1500);
+    const r = await Promise.race([work, new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), limit))]);
     msg.textContent = `✨ Enhanced in ${Math.max(1, Math.round((Date.now() - t0) / 1000))} s: noise removed, studio EQ, podcast loudness.`;
     enhancedCache = { src: recBlob, blob: r.blob, enhanced: true };
     return enhancedCache;
   } catch (e) {
     msg.textContent = `Couldn't enhance this one (${e.message}) - it will go out as recorded.`;
+    toast(`Couldn't enhance this one (${e.message}). Carrying on with the original recording.`, 6000);
     return { blob: recBlob, enhanced: false };
+  } finally {
+    btns.forEach((b, i) => { b.disabled = false; b.textContent = labels[i]; });
   }
 }
 
