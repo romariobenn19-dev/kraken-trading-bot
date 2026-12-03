@@ -497,6 +497,7 @@ async function openMovie(id) {
     hls.on(Hls.Events.LEVEL_SWITCHED, () => updateQualityLabel());
     hls.on(Hls.Events.FRAG_CHANGED, () => updateQualityLabel());
     hls.on(Hls.Events.ERROR, (_e, data) => {
+      noteLevelError(data);
       if (!data.fatal) return;
       // HEVC said yes but doesn't actually play here: use H.264 on this device from now on.
       // (Only when the browser really can't decode it - not on any hiccup.)
@@ -656,8 +657,11 @@ function updateQualityLabel() {
   const name = (l) => labelFor(l).split(' · ')[0];
   const next = hls.levels[hls.nextLoadLevel];
   let why = '';
+  const behind = topReady.level >= 0 && hls.levels[topReady.level] && Number.isFinite(topReady.to) && topReady.to < video.currentTime + 60;
   if (cur && hls.currentLevel < deviceMaxLevel) {
-    if (next && hls.nextLoadLevel > hls.currentLevel) why = ` → ${name(next)} loading`;
+    if (behind) why = ` · ${name(hls.levels[topReady.level])} converted to ${fmt(topReady.to)} so far`;
+    else if (next && hls.nextLoadLevel > hls.currentLevel) why = ` → ${name(next)} loading`;
+    else if (lastLevelError && lastLevelError.at > Date.now() - 60000 && hls.levels[lastLevelError.level]) why = ` · ${name(hls.levels[lastLevelError.level])}: ${lastLevelError.what}`;
     else { const bw = lowBandwidth(90000); if (bw) why = ` · connection ${(bw / 1e6).toFixed(1)} Mbps`; }
   }
   autoOpt.textContent = cur ? `Auto (${name(cur)}${why})` : 'Auto';
@@ -678,7 +682,36 @@ $('quality').onchange = (e) => {
  * on this connection, so the picture doesn't pause while it changes.
  */
 let manualSwitchUntil = 0, switchWatch = null;
-function switchNow(i, name) {
+// While the film converts: how far its sharpest version has got (the reason Auto may be on 360p).
+const topReady = { level: -1, to: Infinity, at: 0 };
+setInterval(async () => {
+  if (!hls || !meta || !meta.converting || deviceMaxLevel < 0) { topReady.level = -1; return; }
+  if (Date.now() - topReady.at < 10000) return;
+  topReady.at = Date.now();
+  const to = await levelReadyTo(deviceMaxLevel);
+  topReady.level = deviceMaxLevel; topReady.to = to;
+  updateQualityLabel();
+}, 2000);
+/** How far a version has been converted (Infinity when it's complete), read from its playlist. */
+async function levelReadyTo(i) {
+  const lv = hls && hls.levels[i];
+  const url = lv && [].concat(lv.url || lv.uri || [])[0];
+  if (!url || !meta || !meta.converting) return Infinity;
+  try {
+    const text = await (await fetch(url, { cache: 'no-store', credentials: 'same-origin' })).text();
+    if (/#EXT-X-ENDLIST/.test(text)) return Infinity;
+    let t = 0; for (const m of text.matchAll(/#EXTINF:([\d.]+)/g)) t += Number(m[1]);
+    return t;
+  } catch { return Infinity; }
+}
+async function switchNow(i, name) {
+  // Still being converted, and not this far yet: keep what's loaded and switch when it catches up.
+  const ready = await levelReadyTo(i);
+  if (!hls) return;
+  if (ready < video.currentTime + 40) {
+    toast(`${name} is only converted up to ${fmt(ready)} so far. It switches by itself when the laptop gets there; until then you keep the version that's ready.`, 7000);
+    return;
+  }
   const sc = hls.streamController;
   const bw = lowBandwidth(30000) || hls.bandwidthEstimate || 0;
   const chunk = 4 * levelRate(i); // bits in one 4-second chunk at the new quality
@@ -700,6 +733,49 @@ function switchNow(i, name) {
   };
   hls.on(Hls.Events.FRAG_CHANGED, switchWatch);
 }
+/**
+ * When a version hits a loading error, hls.js quietly goes back to Auto and treats that version as
+ * broken for the rest of the film, so one hiccup on 1080p meant 360p until the end, even on a fast
+ * connection. Here: say what went wrong, forgive the version after a short while (so Auto may use it
+ * again), and put back a quality picked by hand (a few tries, then explain).
+ */
+const levelErrors = []; // [{ at, level, what }]
+let lastLevelError = null, manualRetries = [];
+function noteLevelError(data) {
+  if (!hls || data.type === Hls.ErrorTypes.OTHER_ERROR) return;
+  const level = data.frag && data.frag.level != null ? data.frag.level : data.level;
+  if (level == null || level < 0 || !hls.levels[level]) return;
+  const code = data.response && data.response.code;
+  const what = ({ fragLoadError: 'couldn\'t load a piece', fragLoadTimeOut: 'a piece took too long', levelLoadError: 'couldn\'t load its list',
+    levelLoadTimeOut: 'its list took too long', bufferAppendError: 'this device couldn\'t play it', fragParsingError: 'a piece was damaged',
+    fragGap: 'a gap in it', levelEmptyError: 'nothing converted yet' })[data.details] || data.details;
+  lastLevelError = { at: Date.now(), level, what: `${what}${code ? ` (${code})` : ''}` };
+  levelErrors.push(lastLevelError); while (levelErrors.length > 20) levelErrors.shift();
+  console.warn('[quality]', labelFor(hls.levels[level]).split(' · ')[0], data.details, code || '', data.fatal ? 'fatal' : '');
+  // A quality picked by hand that hls.js just dropped: put it back in a moment.
+  const mq = manualQuality && meta && manualQuality.movieId === meta.id ? qualityLevels.find((q) => q.label.split(' · ')[0] === manualQuality.name) : null;
+  if (mq && mq.index === level) setTimeout(() => restoreManual(mq), 3000);
+}
+function restoreManual(mq) {
+  if (!hls || !manualQuality || hls.loadLevel === mq.index) return;
+  manualRetries = manualRetries.filter((t) => t > Date.now() - 120000);
+  const name = mq.label.split(' · ')[0];
+  if (manualRetries.length >= 3) {
+    toast(`${name} keeps failing here (${lastLevelError ? lastLevelError.what : 'unknown problem'}), so it's back on Auto.`, 8000);
+    manualQuality = null; $('quality').value = '-1'; updateQualityLabel(); return;
+  }
+  manualRetries.push(Date.now());
+  const lv = hls.levels[mq.index]; lv.loadError = 0; lv.fragmentError = 0;
+  hls.loadLevel = mq.index;
+  $('quality').value = String(mq.index);
+  toast(`${name} had a hiccup (${lastLevelError ? lastLevelError.what : 'loading'}); trying it again…`, 4000);
+}
+// Forgive versions that errored a while ago, so Auto can go back up to them.
+setInterval(() => {
+  if (!hls || !hls.levels) return;
+  const recent = new Set(levelErrors.filter((e) => e.at > Date.now() - 30000).map((e) => e.level));
+  hls.levels.forEach((lv, i) => { if (!recent.has(i) && (lv.loadError || lv.fragmentError)) { lv.loadError = 0; lv.fragmentError = 0; } });
+}, 10000);
 /** Mark the qualities this connection can't keep up with right now. */
 function markHeavyQualities() {
   if (!hls || !qualityLevels.length) return;
@@ -806,7 +882,7 @@ function reportStatus() {
   send({
     t: 'status', movieId: meta.id, ct: video.currentTime, buffer: ahead, visible, error: playerError,
     full: dur > 0 && video.currentTime + ahead >= dur - 1,
-    stalled, quality: qualityText(lv), shaky: isShaky(),
+    stalled, quality: qualityText(lv) + (topReady.level >= 0 && Number.isFinite(topReady.to) && topReady.to < video.currentTime + 60 && lv && hls.currentLevel < topReady.level ? ' (1080p still converting)' : '') + (lastLevelError && lastLevelError.at > Date.now() - 60000 && hls.levels[lastLevelError.level] ? ` (${labelFor(hls.levels[lastLevelError.level]).split(' · ')[0]} failed)` : ''), shaky: isShaky(),
     codec: lv && lv.videoCodec ? (/^(hvc1|hev1)/.test(lv.videoCodec) ? 'hevc' : 'avc') : '', bw: hls ? Math.round(Math.max(hls.bandwidthEstimate || 0, Meter.bps())) : 0, // (the speed actually measured on the downloads)
   });
 }
