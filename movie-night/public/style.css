@@ -1056,3 +1056,9 @@ body[data-season="christmas"] .season-fx span:nth-child(3n) { color: #d4b05c; }
 .season-room { position: fixed; inset: 0; z-index: -1; pointer-events: none; display: none; background: center bottom / cover no-repeat; }
 .season-room.on { display: block; }
 body:has(#player:not(.hidden)) .season-room { display: none; }
+/* the tree lights twinkling (three layers, each fading at its own pace) */
+.xw-lights { position: absolute; inset: 0; background: center bottom / cover no-repeat; will-change: opacity; animation: xw-blink 2.6s ease-in-out infinite alternate; }
+.xw-l1 { animation-duration: 1.9s; animation-delay: -.7s; }
+.xw-l2 { animation-duration: 3.3s; animation-delay: -1.6s; }
+@keyframes xw-blink { 0% { opacity: 1; } 45% { opacity: .9; } 100% { opacity: .08; } }
+@media (prefers-reduced-motion: reduce) { .xw-lights { animation: none; opacity: .8; } }

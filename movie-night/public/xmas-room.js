@@ -47,7 +47,19 @@
       <circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="url(#${kind})"/>
       <ellipse cx="${f(x - r * 0.35)}" cy="${f(y - r * 0.38)}" rx="${f(r * 0.28)}" ry="${f(r * 0.18)}" fill="#fff" opacity=".75" transform="rotate(-30 ${f(x - r * 0.35)} ${f(y - r * 0.38)})"/>`;
   }
-  function light(x, y, r) { return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 2.4)}" fill="url(#xrGlow)" class="xr-twinkle"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.4)}" fill="#fffbe9"/>`; }
+  // While a scene is being painted for the twinkling version, each light's glow goes into one of three
+  // layers that fade in and out at different speeds (the picture itself keeps a small bulb).
+  let twinkle = null, twinkleN = 0;
+  const TW = ['#fff3c9', '#ffd98a', '#ffe1d6'];
+  function light(x, y, r) {
+    const bulb = `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.4)}" fill="#fffbe9"/>`;
+    if (twinkle) {
+      const k = twinkleN++ % 3;
+      twinkle[k].push(`<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 2.6)}" fill="url(#tw${k})"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.55)}" fill="#fffdf2"/>`);
+      return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 1.4)}" fill="url(#xrGlow)" opacity=".45"/>${bulb}`;
+    }
+    return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 2.4)}" fill="url(#xrGlow)"/>${bulb}`;
+  }
 
   /** A white flocked tree. */
   function tree(R, cx, base, h, w) {
@@ -95,10 +107,26 @@
   }
 
 
-  const santa = (x, y, w, tilt) => `<g transform="rotate(${tilt} ${x + w / 2} ${y})">
-    <path d="M${x} ${y} Q${x + w * 0.45} ${y - w * 0.9} ${x + w * 1.05} ${y - w * 0.55} Q${x + w * 0.8} ${y - w * 0.3} ${x + w} ${y} Z" fill="#d6363f"/>
-    <path d="M${x + w * 0.2} ${y - w * 0.2} Q${x + w * 0.5} ${y - w * 0.7} ${x + w * 0.95} ${y - w * 0.52}" stroke="#ef6a6f" stroke-width="${w * 0.05}" fill="none" opacity=".6"/>
-    <rect x="${x - 4}" y="${y - 6}" width="${w + 8}" height="13" rx="6.5" fill="#fffaf1"/><circle cx="${x + w * 1.05}" cy="${y - w * 0.55}" r="7" fill="#fffaf1"/></g>`;
+  /** A Santa hat that sits on a head: brim centred at (cx, by), w wide; the tip flops to one side (dir 1 / -1). */
+  let hatN = 0;
+  function santa(cx, by, w, dir = 1, lift = 0.16) {
+    // Flopping left: draw the right-flopping hat and mirror it.
+    if (dir < 0) return `<g transform="translate(${f(2 * cx)} 0) scale(-1 1)">${santa(cx, by, w, 1, lift)}</g>`;
+    const id = `xwHat${++hatN}`, l = cx - w / 2, r = cx + w / 2, top = by - w * 0.62;
+    const tipX = cx + dir * w * 0.78, tipY = by - w * 0.12;
+    const cap = `M${f(l + w * 0.02)} ${f(by)} C${f(l - w * 0.02)} ${f(by - w * 0.5)} ${f(cx - w * 0.2)} ${f(top)} ${f(cx + dir * w * 0.08)} ${f(top)}
+      C${f(cx + dir * w * 0.42)} ${f(top)} ${f(cx + dir * w * 0.62)} ${f(by - w * 0.48)} ${f(tipX)} ${f(tipY)}
+      C${f(cx + dir * w * 0.6)} ${f(by - w * 0.3)} ${f(cx + dir * w * 0.42)} ${f(by - w * 0.16)} ${f(r - w * 0.02)} ${f(by)} Z`;
+    const brim = (n) => Array.from({ length: n }, (_, k) => {
+      const t = k / (n - 1), x = l + t * w, y = by - Math.sin(t * Math.PI) * w * lift;
+      return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(w * 0.1)}" fill="${k % 2 ? '#fffaf1' : '#f3ece0'}"/>`;
+    }).join('');
+    return `<defs><radialGradient id="${id}" cx="35%" cy="25%" r="85%"><stop offset="0" stop-color="#f05a60"/><stop offset=".6" stop-color="#d6363f"/><stop offset="1" stop-color="#9e1f2a"/></radialGradient></defs>
+      <path d="${cap}" fill="url(#${id})"/>
+      <path d="M${f(cx - w * 0.22)} ${f(top + w * 0.14)} Q${f(cx + dir * w * 0.2)} ${f(top + w * 0.02)} ${f(cx + dir * w * 0.5)} ${f(by - w * 0.36)}" stroke="#ff8a8f" stroke-width="${f(w * 0.04)}" fill="none" opacity=".55" stroke-linecap="round"/>
+      <path d="M${f(l)} ${f(by)} Q${f(cx)} ${f(by - w * lift * 2)} ${f(r)} ${f(by)}" stroke="#fffaf1" stroke-width="${f(w * 0.2)}" fill="none" stroke-linecap="round"/>${brim(9)}
+      <circle cx="${f(tipX)}" cy="${f(tipY)}" r="${f(w * 0.12)}" fill="#fffaf1"/><circle cx="${f(tipX - w * 0.03)}" cy="${f(tipY - w * 0.03)}" r="${f(w * 0.05)}" fill="#fff"/>`;
+  }
   const shade = (id, a, b, c) => `<radialGradient id="${id}" cx="35%" cy="20%" r="95%"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient>`;
   const mitten = (x, y, fill) => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="9" ry="10" fill="${fill}" stroke="#c9a24f" stroke-width="1.2"/><path d="M${f(x - 8)} ${f(y - 5)} h16" stroke="#c9a24f" stroke-width="2.4"/>`;
   const boot = (x, y, w, fill, up) => `<path d="M${f(x)} ${f(y)} h${w} v${up ? 9 : 12} q0 6 -6 6 h-${w + 4} q-6 0 -5 -6 Z" fill="${fill}"/><path d="M${f(x - 1)} ${f(y + 1)} h${w + 2}" stroke="#f6efe3" stroke-width="4"/>`;
@@ -116,7 +144,7 @@
       <path d="M36 102 Q60 118 84 102 Q86 92 60 94 Q34 92 36 102 Z" fill="#fbf6ec" stroke="#e4d6bd" stroke-width="1.4"/>
       <path d="M66 108 L70 150 L60 152 L58 110 Z" fill="#fbf6ec" stroke="#e4d6bd" stroke-width="1.4"/><path d="M60 146 l2 6 M64 146 l2 6 M68 146 l1 5" stroke="#e4d6bd" stroke-width="1.4"/>
       <path d="M22 118 Q12 150 14 196" stroke="url(#${coat})" stroke-width="20" fill="none" stroke-linecap="round"/>${mitten(14, 200, '#fbf6ec')}`;
-    const head = Art.him({ face: 'smile', body: false }) + santa(26, 36, 66, -8);
+    const head = Art.him({ face: 'smile', body: false }) + santa(60, 30, 86, -1, 0.12); // brim over his forehead, hugging the head
     return { back: defs + legs + body + head, arm: `<path d="M98 118 Q118 140 128 176" stroke="url(#${coat})" stroke-width="20" fill="none" stroke-linecap="round"/>` };
   }
   /** Her, walking (her box is placed 136 units to his right, so our hands meet at x 128). */
@@ -136,19 +164,20 @@
       <path d="M34 104 Q60 124 86 104 Q88 94 60 96 Q32 94 34 104 Z" fill="#fff" stroke="#e7dfd3" stroke-width="1.6"/>
       ${[0, 1, 2, 3, 4, 5, 6].map((k) => `<circle cx="${36 + k * 8}" cy="${103 + Math.sin(k) * 3}" r="6" fill="#ffffff" stroke="#eee7dc"/>`).join('')}
       <path d="M98 120 Q108 150 106 196" stroke="url(#${coat})" stroke-width="18" fill="none" stroke-linecap="round"/>${mitten(106, 200, '#f0c9c4')}`;
-    const head = Art.her({ face: 'smile', body: false }) + santa(168 - 136 - 4, 38, 62, 10);
+    const head = Art.her({ face: 'smile', body: false, bowOn: false }) + santa(60, 34, 82, 1, 0.12);
     return { back: defs + hairBack + legs + body + hairFront + head, arm: `<path d="M24 120 Q4 140 -8 176" stroke="url(#${coat})" stroke-width="18" fill="none" stroke-linecap="round"/>` };
   }
   /** Our pup trotting (the app's pup, with legs mid-step, a Santa hat and a gold lead clip). */
   function walkingPup() {
     return `<path d="M38 96 L32 118 M62 96 L70 116" stroke="#f4e6cf" stroke-width="10" stroke-linecap="round"/>
       <ellipse cx="32" cy="120" rx="7" ry="4" fill="#fffaf1"/><ellipse cx="70" cy="118" rx="7" ry="4" fill="#fffaf1"/>
-      ${Art.dog({ face: 'smile' })}${santa(30, 20, 32, 14)}<circle cx="50" cy="74" r="3.4" fill="#e8c36a"/>`;
+      ${Art.dog({ face: 'smile' })}${santa(50, 26, 50, 1, 0.1)}<circle cx="50" cy="74" r="3.4" fill="#e8c36a"/>`;
   }
 
   /** The whole scene. */
-  function xmasWalk(kind = 'wide') {
+  function xmasWalk(kind = 'wide', withTwinkle = false) {
     const R = rng(1214);
+    twinkle = withTwinkle ? [[], [], []] : null; twinkleN = 0; hatN = 0;
     const wide = kind !== 'tall';
     const W = wide ? 1600 : 800, H = wide ? 1000 : 1500;
     const hz = wide ? 470 : 700;                 // the horizon (end of the path)
@@ -179,7 +208,10 @@
     }
     trees.sort((a, b) => a.base - b.base);
     for (const t of trees) {
+      const keep = twinkle;
+      if (t.d < 0.35) twinkle = null; // far, soft trees: their lights stay in the picture
       const g = tree(R, t.x, t.base, t.h, t.h * 0.6);
+      twinkle = keep;
       s.push(`<ellipse cx="${f(t.x)}" cy="${f(t.base + 2)}" rx="${f(t.h * 0.36)}" ry="${f(t.h * 0.05)}" fill="#ffffff"/>`);
       s.push(t.d < 0.35 ? `<g opacity="${f(0.55 + t.d)}" filter="url(#xrBlur)">${g}</g>` : g);
     }
@@ -216,7 +248,11 @@
     // a soft light over the top, so cards and words stay easy to read
     s.push(`<rect width="${W}" height="${H}" fill="url(#xrVeil)"/>`);
     s.push('</svg>');
-    return s.join('');
+    const base = s.join('');
+    if (!twinkle) return base;
+    const layers = twinkle.map((ls, k) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice"><defs><radialGradient id="tw${k}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${TW[k]}" stop-opacity="1"/><stop offset=".3" stop-color="${TW[k]}" stop-opacity=".55"/><stop offset="1" stop-color="${TW[k]}" stop-opacity="0"/></radialGradient></defs>${ls.join('')}</svg>`);
+    twinkle = null;
+    return { base, lights: layers };
   }
   window.Art.xmasWalk = xmasWalk;
 })();

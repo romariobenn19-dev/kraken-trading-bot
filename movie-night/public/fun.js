@@ -66,7 +66,7 @@ function applySeason() {
 
 // White Christmas: us strolling hand in hand through the snowy trees with our pup, behind everything.
 // Painted once into a still picture (smooth to scroll over), wide for laptops and tall for phones.
-let xmasUrl = null;
+let xmasUrls = [];
 function drawXmasScene() {
   const el = $('seasonRoom');
   if (!el) return;
@@ -75,12 +75,23 @@ function drawXmasScene() {
   const want = (season === 'christmas' || season === 'newyear') && Art.xmasWalk ? kind : '';
   if (el.dataset.drawn === want) return;
   el.dataset.drawn = want;
-  if (xmasUrl) { URL.revokeObjectURL(xmasUrl); xmasUrl = null; }
+  for (const u of xmasUrls) URL.revokeObjectURL(u);
+  xmasUrls = [];
+  el.innerHTML = '';
   el.classList.toggle('on', !!want);
   if (!want) { el.style.backgroundImage = ''; return; }
   try {
-    xmasUrl = URL.createObjectURL(new Blob([Art.xmasWalk(kind)], { type: 'image/svg+xml' }));
-    el.style.backgroundImage = `url("${xmasUrl}")`;
+    const pic = (svg) => { const u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); xmasUrls.push(u); return u; };
+    // The scene is a still picture; the tree lights are three see-through layers on top that fade in
+    // and out at different speeds (only their opacity changes, so it stays smooth).
+    const { base, lights } = Art.xmasWalk(kind, true);
+    el.style.backgroundImage = `url("${pic(base)}")`;
+    lights.forEach((svg, k) => {
+      const d = document.createElement('div');
+      d.className = `xw-lights xw-l${k}`;
+      d.style.backgroundImage = `url("${pic(svg)}")`;
+      el.appendChild(d);
+    });
   } catch { el.classList.remove('on'); } // the snowy trees picture underneath still shows
 }
 let xmasResize = 0;
