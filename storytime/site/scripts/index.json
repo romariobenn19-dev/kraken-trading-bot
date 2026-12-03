@@ -2,16 +2,21 @@
   {
     "file": "good-morning.txt",
     "title": "Good Morning",
-    "about": "A walk on the beach with her dog, full of love · about 7 minutes"
+    "about": "A walk on the beach with her dog, full of love \u00b7 about 7 minutes"
   },
   {
     "file": "light-across-the-water.txt",
     "title": "The Light Across the Water",
-    "about": "Cosy and romantic · about 6 minutes"
+    "about": "Cosy and romantic \u00b7 about 6 minutes"
   },
   {
     "file": "night-train.txt",
     "title": "The Night Train to Snowfall",
-    "about": "Slow and sleepy · about 7 minutes"
+    "about": "Slow and sleepy \u00b7 about 7 minutes"
+  },
+  {
+    "file": "star-lullaby.txt",
+    "title": "The Little Star Who Sang You to Sleep",
+    "about": "A lullaby with a music box and twinkling stars \u00b7 about 6 minutes"
   }
 ]
