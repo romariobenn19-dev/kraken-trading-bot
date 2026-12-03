@@ -155,3 +155,7 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 @media (max-width: 520px) { .pub { grid-template-columns: 1fr auto; } .pub .h { grid-column: 1 / -1; } }
 
 .top-btns { display: flex; gap: 8px; }
+
+.name-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; }
+.name-row input { margin: 6px 0 0; }
+@media (max-width: 520px) { .name-row { grid-template-columns: 1fr; } }
