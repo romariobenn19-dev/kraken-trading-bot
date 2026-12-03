@@ -555,6 +555,24 @@ module.exports = function createHost({ ROOT, LIBRARY, config, saveConfig, sendTo
    * kept, so this only adds what's missing. The movie starts on that device by itself when ready.
    */
   const avcAsked = new Set();
+  /** Her tablet asked for a 1080p copy it can play (the film is 1080p, but only in HEVC so far). */
+  const fullHdAsked = new Set();
+  function make1080(id, who) {
+    if (!id || fullHdAsked.has(id)) return false;
+    let meta, file;
+    try { meta = JSON.parse(fs.readFileSync(path.join(LIBRARY, id, 'meta.json'), 'utf8')); } catch { return false; }
+    if ((meta.height || 0) < 1000 || (meta.renditions || []).some((r) => /^avc/.test(r.codec || '') && r.height >= 1000)) return false;
+    try { file = JSON.parse(fs.readFileSync(path.join(LIBRARY, id, '.source.json'), 'utf8')).file; } catch { /* unknown */ }
+    if (!file || !fs.existsSync(file) || slugify(meta.title) !== id) return false;
+    fullHdAsked.add(id);
+    if (jobs.some((j) => j.movieId === id && (j.status === 'queued' || j.status === 'running'))) return true;
+    console.log(`  ${who || 'Her tablet'} asked for a 1080p copy of "${meta.title}" it can play: making it now.`);
+    const job = enqueue({ file, title: meta.title, quick: true, skipAvc: false, skipHevc: true, phase: 'backups' });
+    job.priority = true;
+    runNext();
+    pushJobs(true);
+    return true;
+  }
   function onStatus(c) {
     if (!c || c.error !== 'needs-hevc' || !c.movieId || avcAsked.has(c.movieId)) return;
     const id = c.movieId;
@@ -813,7 +831,7 @@ module.exports = function createHost({ ROOT, LIBRARY, config, saveConfig, sendTo
   }
   setTimeout(() => repairOldSubtitles().catch((e) => console.log(`  Subtitle repair stopped: ${e.message}`)), 45000).unref();
 
-  return { handle, onStatus, publicJobs, repairMissing, prioritize, pendingMovies, isBusy: () => runningJobs.size > 0, ffmpeg: FFMPEG };
+  return { handle, onStatus, make1080, publicJobs, repairMissing, prioritize, pendingMovies, isBusy: () => runningJobs.size > 0, ffmpeg: FFMPEG };
 };
 
 module.exports.cleanTitle = cleanTitle;

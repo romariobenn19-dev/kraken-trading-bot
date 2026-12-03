@@ -674,6 +674,9 @@ function handle(ws, c, msg) {
       changed();
       evaluate();
       break;
+    case 'want1080':
+      host.make1080(String(msg.movieId || ''), c.name);
+      break;
     case 'status':
       c.buffer = Number(msg.buffer) || 0;
       c.full = !!msg.full;

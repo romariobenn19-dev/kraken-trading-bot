@@ -170,12 +170,13 @@ Click **Check for updates** in the app. If there's a new version, it installs it
 
 ## Save a movie on her device (for weak Wi-Fi)
 
-On her side, each movie has a **⬇** button. She picks a quality (it shows the size), and the movie is saved in her browser ahead of time. When you watch it together, it plays from her device: the connection only carries the play / pause / skip sync, reactions and chat (a few kilobytes), so her Wi-Fi dropping can't make it buffer or go blurry.
+On her side, each movie has a **⬇** button. She picks a quality (it shows the size and, once she has saved one, roughly how long it takes on her Wi-Fi), and the movie is saved in her browser ahead of time. When you watch it together, it plays from her device: the connection only carries the play / pause / skip sync, reactions and chat (a few kilobytes), so her Wi-Fi dropping can't make it buffer or go blurry.
 
-- Save it some time before movie night: the laptop has to be on, and Movie Night open on her side (the screen stays on by itself). If it closes, it carries on from where it stopped next time.
-- It pauses by itself while you're streaming a different film, so it never competes with what you're watching.
-- For a 2-hour film: about 4.5 GB at 1080p and 2.3 GB at 720p in H.264 (her HP laptop), roughly a third less in HEVC. Each option shows its size. Remove it from the same **⬇** button afterwards.
-- Needs her https:// link (the secure one), which she already uses.
+- **New movies save themselves.** Her tablet saves the newest 3 films ahead of time, one after another, in 1080p when the film is 1080p. Films she has watched make room for new ones. She can switch this off at the bottom of any **⬇** sheet. Removing a film stops it being saved again.
+- **It carries on in the background.** On her tablet, Chrome's own download manager does the saving: she can close Movie Night or turn the screen off, and if the Wi-Fi drops it carries on when it's back (a "Saving … for movie night" notification shows progress). If a browser can't do that, Movie Night saves it while it's open instead, and resumes where it stopped.
+- The laptop has to be on.
+- Sizes for a 2-hour film: 1080p about 2.9 GB (HEVC; the recommended one), 1080p HQ about 4 GB, 1080p Lite about 1.5 GB; on devices without HEVC, 1080p is about 2.2 GB. At her ~7.75 Mbps, 1080p takes about an hour, Lite about half an hour.
+- **Only 720p?** Then the laptop's original file of that film is 720p (the sheet says so). Add a 1080p copy of the film to get 1080p. If a film is 1080p but not in a format her tablet plays, the sheet has an **Ask the laptop for a 1080p copy** button.
 
 ## What her connection can handle
 

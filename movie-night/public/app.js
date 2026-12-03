@@ -260,6 +260,7 @@ let wakeLock = null;
 let openId = null;          // movie currently open (or opening)
 let playerError = null;     // e.g. 'needs-hevc' when this browser can't play the movie
 let isHost = false;         // true on the laptop running Movie Night
+let roleKnown = false;      // set once the laptop has said who we are
 let appVersion = null;
 
 const serverNow = () => Date.now() + clockOffset;
@@ -351,6 +352,7 @@ async function refreshMovies() {
     const r = await fetch('/api/movies', { cache: 'no-store' });
     movies = await r.json();
   } catch { movies = []; }
+  if (typeof Downloads !== 'undefined') Downloads.autoRun(movies);
   if (typeof renderHome === 'function') { renderHome(); return; }
   const grid = $('movies');
   grid.innerHTML = '';
@@ -981,6 +983,8 @@ function onWelcome(m) {
   if (appVersion && appVersion !== m.version) { location.reload(); return; }
   appVersion = m.version;
   isHost = !!m.isHost;
+  roleKnown = true;
+  if (typeof Downloads !== 'undefined') setTimeout(() => Downloads.autoRun(), 2000);
   $('hostBar').classList.toggle('hidden', !isHost);
   if (typeof updateNotifyButton === 'function') updateNotifyButton();
   if (isHost) { loadHostInfo(); refreshMovies(); }

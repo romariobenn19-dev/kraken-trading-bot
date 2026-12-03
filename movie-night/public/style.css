@@ -1125,3 +1125,7 @@ video.cuddle-tv { transition: transform 1.2s cubic-bezier(.4, 0, .2, 1); }
 .https-note .note-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .https-note .note-line span { flex: 1 1 260px; }
 .https-note .note-line.ok { opacity: .9; }
+.dl-opt.best { border-color: #e8c36a; box-shadow: 0 0 0 2px rgba(232, 195, 106, .45); }
+.dl-rec { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #e8c36a; color: #3a2a10; font-size: 11px; font-weight: 700; vertical-align: middle; }
+.dl-auto { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: var(--panel-2); cursor: pointer; }
+.dl-auto input { margin-top: 3px; width: 18px; height: 18px; accent-color: #c9a24f; }

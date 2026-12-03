@@ -11,7 +11,7 @@ function onFeatureMessage(m) {
     case 'cuddle': onCuddle(m); break;
     case 'countdown': showCurtains(m.at); break;
     case 'nextUp': showNextUp(m); break;
-    case 'rateMe': openRateCard(m.entryId, m.title, m.movieId); break;
+    case 'rateMe': if (typeof Downloads !== 'undefined' && m.movieId) Downloads.markWatched(m.movieId); openRateCard(m.entryId, m.title, m.movieId); break;
     case 'snap': flash(); toast(`📸 ${m.by === myName() ? 'You' : petName(m.by)} saved a moment to your diary`); break;
     case 'wheel': if (!meta) { showTab('pick'); showWheel(m); } break;
     case 'wantAck': toast(m.by === myName()

@@ -45,21 +45,38 @@ const Downloads = (() => {
   /** The versions of this movie that this device can play, with their sizes. */
   async function options(mv) {
     const hevcOk = !!mv.hevc && !(typeof hevcFailed !== 'undefined' && hevcFailed) && await hevcSupport.catch(() => false);
-    return (mv.renditions || [])
+    const all = (mv.renditions || [])
       .filter((r) => (isHevc(r.codec) ? hevcOk : !!mv.avc))
-      .map((r) => ({ ...r, master: isHevc(r.codec) ? mv.hevc : mv.avc, bytes: Math.round(((r.avg || 0) * (mv.duration || 0)) / 8) }))
-      .sort((a, b) => b.height - a.height || (isHevc(b.codec) ? 1 : 0) - (isHevc(a.codec) ? 1 : 0));
+      .map((r) => ({ ...r, tag: (/^\d+p-(\w+)_/.exec(r.dir || '') || [])[1] || '', master: isHevc(r.codec) ? mv.hevc : mv.avc, bytes: Math.round(((r.avg || 0) * (mv.duration || 0)) / 8) }));
+    // The same quality in both formats: keep the smaller (HEVC) file.
+    const seen = new Set();
+    return all
+      .sort((a, b) => b.height - a.height || (isHevc(b.codec) ? 1 : 0) - (isHevc(a.codec) ? 1 : 0) || (b.avg || 0) - (a.avg || 0))
+      .filter((o) => { const k = `${o.height}-${o.tag}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  /** What to save by default: full 1080p at a size that's quick to download. */
+  function pickBest(opts) {
+    return opts.find((o) => o.height >= 1000 && isHevc(o.codec) && !o.tag)
+      || opts.find((o) => o.height >= 1000 && o.tag !== 'hq')
+      || opts[0];
+  }
+  /** A friendly name for a version. */
+  function nice(o, all = []) {
+    if (o.tag === 'lite' && !all.some((x) => x !== o && x.height === o.height)) return o.label; // the only 1080p
+    const what = o.tag === 'hq' ? 'sharpest' : o.tag === 'lite' ? 'quickest to save' : '';
+    return `${o.label}${o.tag === 'lite' ? ' Lite' : o.tag === 'hq' ? ' HQ' : ''}${what ? ` · ${what}` : ''}`;
   }
   async function freeSpace() {
     try { const e = await navigator.storage.estimate(); return Math.max(0, (e.quota || 0) - (e.usage || 0)); } catch { return null; }
   }
 
-  async function start(mv, r) {
+  async function start(mv, r, auto = false) {
     if (!canWork()) throw new Error("This browser can't save movies");
     if (active.has(mv.id)) return;
+    skip.delete(mv.id); saveSkip();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     const title = (mv.tmdb && mv.tmdb.title) || mv.title;
-    list[mv.id] = { id: mv.id, title, dir: r.dir, label: r.label, codec: r.codec, master: r.master, total: r.bytes, got: 0, pieces: 0, have: 0, done: false, at: Date.now() };
+    list[mv.id] = { id: mv.id, title, dir: r.dir, label: r.label, codec: r.codec, master: r.master, total: r.bytes, got: 0, pieces: 0, have: 0, done: false, at: Date.now(), auto: !!auto };
     changed(true);
     run(mv.id);
   }
@@ -70,6 +87,93 @@ const Downloads = (() => {
     return r;
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // ---- Chrome's Background Fetch: the download carries on with the app closed or the screen off,
+  // and Chrome waits out Wi-Fi drops by itself. Pieces go in batches (sw.js stores each batch and
+  // starts the next), so the phone never holds a whole extra copy of the film while it saves.
+  const BATCH = 120; // keep in step with sw.js
+  const PLAN = '/offline/__plan__';
+  // This browser refused it, or it never moved here: use the in-app download instead.
+  let bgOff = (() => { try { return localStorage.getItem('mn_bg_off') === '1'; } catch { return false; } })();
+  async function bgReg() {
+    if (bgOff || !('BackgroundFetchManager' in window) || !navigator.serviceWorker || !navigator.serviceWorker.controller) return null;
+    try { const reg = await navigator.serviceWorker.ready; return reg.backgroundFetch ? reg : null; } catch { return null; }
+  }
+  async function activeBg(reg, id) {
+    for (const x of await reg.backgroundFetch.getIds()) {
+      if (!x.startsWith(`mn~${id}~`)) continue;
+      const r = await reg.backgroundFetch.get(x);
+      if (r && !r.result) return r;
+    }
+    return null;
+  }
+  /** Returns false if Background Fetch can't be used here (then the in-app download does it all). */
+  async function backgroundSave(id, d, j, cache, urls) {
+    const reg = await bgReg();
+    if (!reg) return false;
+    const title = `Saving "${d.title}" for movie night`;
+    if (!(await activeBg(reg, id))) {
+      await cache.put(PLAN, new Response(JSON.stringify({ urls, title, batch: 0 }), { headers: { 'Content-Type': 'application/json' } }));
+      try {
+        await reg.backgroundFetch.fetch(`mn~${id}~0`, urls.slice(0, BATCH), { title, icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }] });
+      } catch (e) {
+        bgOff = true;
+        await cache.delete(PLAN).catch(() => {});
+        return false;
+      }
+    }
+    j.bg = true; changed();
+    const ch = 'BroadcastChannel' in window ? new BroadcastChannel('mn-dl') : null;
+    let base = d.got || 0, idle = 0, lastDl = -1, movedAt = Date.now();
+    const recent = [];
+    try {
+      await new Promise((resolve) => {
+        let timer = 0;
+        const finish = () => { clearInterval(timer); resolve(); };
+        if (ch) ch.onmessage = (ev) => {
+          const m = ev.data;
+          if (!m || m.id !== id) return;
+          if (m.t === 'stored') { d.have = Math.min(d.pieces, (d.have || 0) + m.n); base += m.bytes; d.got = base; changed(); if (!m.ok) finish(); }
+          if (m.t === 'pieces-done') finish();
+        };
+        timer = setInterval(async () => {
+          try {
+            if (j.stop) {
+              const cur = await activeBg(reg, id);
+              if (cur) await cur.abort();
+              await cache.delete(PLAN);
+              finish(); return;
+            }
+            const cur = await activeBg(reg, id);
+            if (!cur) { if (++idle > 20) finish(); return; } // between batches, or it gave up: check by hand
+            idle = 0;
+            // Not moving for a minute although we're online (some browsers never really start it):
+            // stop it and save in the app instead.
+            if (cur.downloaded !== lastDl) { lastDl = cur.downloaded; movedAt = Date.now(); }
+            else if (navigator.onLine && document.visibilityState === 'visible' && Date.now() - movedAt > 60000) {
+              await cur.abort().catch(() => {});
+              await cache.delete(PLAN).catch(() => {});
+              bgOff = true;
+              try { if (!localStorage.getItem('mn_bg_ok')) localStorage.setItem('mn_bg_off', '1'); } catch { /* fine */ }
+              finish(); return;
+            }
+            if (cur.downloaded > 0) { try { localStorage.setItem('mn_bg_ok', '1'); } catch { /* fine */ } }
+            d.got = base + cur.downloaded;
+            const t = performance.now();
+            recent.push([t, d.got]);
+            while (recent.length > 2 && recent[0][0] < t - 20000) recent.shift();
+            const span = (t - recent[0][0]) / 1000;
+            j.speed = span > 3 ? ((d.got - recent[0][1]) * 8) / span : j.speed;
+            j.err = ''; changed();
+          } catch { /* try again next tick */ }
+        }, 1500);
+      });
+    } finally {
+      if (ch) ch.close();
+      j.bg = false;
+    }
+    return true;
+  }
   /** Don't compete with a film being streamed right now (one that isn't saved here). */
   const streamingNow = () => typeof state !== 'undefined' && state && !state.paused && typeof meta !== 'undefined' && meta && !ready(meta.id);
 
@@ -104,6 +208,15 @@ const Downloads = (() => {
       const todo = files.filter((f) => !have.has(decodeURIComponent(key(f))));
       d.pieces = files.length; d.have = files.length - todo.length;
       if (!d.have) d.got = 0;
+      else if (!d.got && d.total) d.got = Math.round((d.total * d.have) / d.pieces);
+      // On Chrome (her tablet): Chrome's own download manager does it, even with the app closed.
+      if (todo.length > 8 && !streamingNow() && await backgroundSave(id, d, j, cache, todo.map((f) => `${libBase(id)}${d.dir}/${f}`))) {
+        if (j.stop) return;
+        const have2 = new Set((await cache.keys()).map((r) => decodeURIComponent(new URL(r.url).pathname)));
+        todo.splice(0, todo.length, ...files.filter((f) => !have2.has(decodeURIComponent(key(f)))));
+        d.have = files.length - todo.length;
+        changed();
+      }
       const recent = []; // [time, bytes] for the speed
       let next = 0;
       const worker = async () => {
@@ -135,6 +248,7 @@ const Downloads = (() => {
       };
       await Promise.all(Array.from({ length: PARALLEL }, worker));
       if (j.stop) return;
+      await cache.delete(PLAN).catch(() => {});
       // Everything is in: the playlists go last (their presence means "complete").
       await cache.put(`${offBase(id)}${d.dir}/index.m3u8`, new Response(playlist, { headers: { 'Content-Type': 'application/vnd.apple.mpegurl' } }));
       await cache.put(src(id), new Response(`${master.join('\n')}\n`, { headers: { 'Content-Type': 'application/vnd.apple.mpegurl' } }));
@@ -147,8 +261,10 @@ const Downloads = (() => {
     } finally {
       document.removeEventListener('visibilitychange', relock);
       if (lock) lock.release().catch(() => {});
+      const stopped = j.stop;
       active.delete(id);
       changed(true);
+      if (!stopped) setTimeout(() => autoRun(), 3000);
     }
   }
 
@@ -157,10 +273,52 @@ const Downloads = (() => {
   async function remove(id) {
     pause(id);
     for (let i = 0; i < 20 && active.has(id); i++) await sleep(100);
+    try { const reg = await bgReg(); const cur = reg && await activeBg(reg, id); if (cur) await cur.abort(); } catch { /* nothing running */ }
+    skip.add(id); saveSkip();
     try { await caches.delete(cacheName(id)); } catch { /* already gone */ }
     delete list[id];
     changed(true);
   }
+
+  // ---- Save new movies automatically (her tablet) -------------------------------------------
+  // The newest films are saved ahead of time, so they're already on her tablet on movie night.
+  // At most 3 unwatched at once; films she has watched (auto-saved ones) make room for new ones.
+  const AUTO_KEY = 'mn_dl_auto', SKIP_KEY = 'mn_dl_skip', MAX_AUTO = 3;
+  let skip = new Set();
+  try { skip = new Set(JSON.parse(localStorage.getItem(SKIP_KEY) || '[]')); } catch { /* fresh */ }
+  const saveSkip = () => { try { localStorage.setItem(SKIP_KEY, JSON.stringify([...skip].slice(-300))); } catch { /* private mode */ } };
+  const autoOn = () => { try { const v = localStorage.getItem(AUTO_KEY); return v == null ? true : v === '1'; } catch { return false; } };
+  function setAuto(on) { try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch { /* private mode */ } changed(); if (on) autoRun(); }
+  let lastMovies = [], autoBusy = false;
+  async function autoRun(movieList) {
+    if (movieList) lastMovies = movieList;
+    if (autoBusy || !canWork() || !autoOn() || typeof roleKnown === 'undefined' || !roleKnown || isHost) return;
+    if (active.size || Object.values(list).some((d) => !d.done && !d.error)) return; // one at a time
+    autoBusy = true;
+    try {
+      const unwatched = Object.values(list).filter((d) => d.auto && !d.watchedAt).length;
+      if (unwatched >= MAX_AUTO) return;
+      const cand = lastMovies.filter((m) => !m.converting && !m.partial && !list[m.id] && !skip.has(m.id)).slice(0, MAX_AUTO - unwatched);
+      for (const mv of cand) {
+        const opts = await options(mv);
+        if (!opts.length) continue;
+        const o = pickBest(opts);
+        const need = o.bytes * 1.15 + 1.5e9; // and leave her tablet some room
+        let free = await freeSpace();
+        while (free != null && free < need) {
+          const old = Object.values(list).filter((d) => d.auto && d.done && d.watchedAt).sort((a, b) => a.watchedAt - b.watchedAt)[0];
+          if (!old) break;
+          await remove(old.id);
+          free = await freeSpace();
+        }
+        if (free != null && free < need) continue;
+        await start(mv, o, true);
+        return;
+      }
+    } finally { autoBusy = false; }
+  }
+  /** She finished watching it: an auto-saved copy can make room for the next film. */
+  function markWatched(id) { if (list[id] && !list[id].watchedAt) { list[id].watchedAt = Date.now(); changed(true); setTimeout(() => autoRun(), 5000); } }
 
   // On start: forget copies the browser has cleared, and carry on with unfinished downloads.
   (async () => {
@@ -174,7 +332,7 @@ const Downloads = (() => {
     changed(true);
   })();
 
-  return { ready, src, info, job, options, freeSpace, start, pause, resume, remove, gb, all: () => Object.values(list), on: (f) => listeners.add(f), off: (f) => listeners.delete(f), isHevc };
+  return { ready, src, info, job, options, pickBest, nice, freeSpace, start, pause, resume, remove, gb, autoRun, autoOn, setAuto, markWatched, all: () => Object.values(list), on: (f) => listeners.add(f), off: (f) => listeners.delete(f), isHevc };
 })();
 
 // ---- The "Save to this device" sheet --------------------------------------------------------
@@ -217,7 +375,7 @@ async function renderDlSheet() {
     html += `<p>Saving ${h(d.label)} · ${Downloads.gb(d.got || 0)} of about ${Downloads.gb(d.total)}</p>
       <div class="dl-bar"><i style="width:${pct}%"></i></div>
       <p class="muted small">${h(status)}</p>
-      <p class="muted small">Keep Movie Night open while it saves (the screen stays on by itself). If it closes, it carries on from where it stopped next time.</p>
+      <p class="muted small">${j && j.bg ? 'Saving in the background: you can close Movie Night or turn the screen off. If the Wi-Fi drops, it carries on when it\'s back.' : 'Keep Movie Night open while it saves (the screen stays on by itself). If it closes, it carries on from where it stopped next time.'}</p>
       <div class="dl-buttons">${j ? '<button class="ghost" data-act="pause">Pause</button>' : '<button class="primary" data-act="resume">Carry on</button>'}<button class="ghost" data-act="remove">Cancel and delete</button></div>`;
   } else {
     const opts = await Downloads.options(mv);
@@ -227,12 +385,19 @@ async function renderDlSheet() {
     if (mv.converting || mv.partial) html += '<p class="muted small">The laptop is still getting this one ready. Try again when it has finished.</p>';
     else if (!opts.length) html += '<p class="muted small">There is no version this device can save yet.</p>';
     else {
+      const best = Downloads.pickBest(opts);
+      const speed = dlSpeedGuess();
+      const eta = (b) => { if (!speed) return ''; const s = (b * 8) / speed; return ` · about ${s > 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : `${Math.max(1, Math.round(s / 60))} min`}`; };
       html += '<div class="dl-opts">';
       for (const [i, o] of opts.entries()) {
         const fits = free == null || o.bytes * 1.1 < free;
-        html += `<button class="dl-opt" data-i="${i}" ${fits ? '' : 'disabled'}><b>${h(o.label)}</b>${Downloads.isHevc(o.codec) ? ' <span class="muted small">(smaller file)</span>' : ''}<span>${Downloads.gb(o.bytes)}${fits ? '' : ' · not enough space'}</span></button>`;
+        html += `<button class="dl-opt ${o === best ? 'best' : ''}" data-i="${i}" ${fits ? '' : 'disabled'}><b>${h(Downloads.nice(o, opts))}${o === best ? ' <span class="dl-rec">Recommended</span>' : ''}</b><span>${Downloads.gb(o.bytes)}${fits ? eta(o.bytes) : ' · not enough space'}</span></button>`;
       }
       html += '</div>';
+      if (speed) html += `<p class="muted small">Times are from this device's last download speed (${(speed / 1e6).toFixed(1)} Mbps).</p>`;
+      const top = Math.max(...opts.map((o) => o.height));
+      if (top < 1000 && mv.height && mv.height < 1000) html += `<p class="muted small">ℹ️ The laptop's original file of this film is ${h(mv.height)}p, so ${h(top)}p is as sharp as it gets. For 1080p, add a 1080p copy of the film.</p>`;
+      else if (top < 1000 && (mv.height || 0) >= 1000) html += `<p class="muted small">This film is 1080p on the laptop, but not yet in a format this device plays.</p><div class="dl-buttons"><button class="ghost" data-act="want1080">Ask the laptop for a 1080p copy</button></div>`;
       if (free != null) html += `<p class="muted small">Space Movie Night can use on this device: ${Downloads.gb(free)}</p>`;
     }
     body.innerHTML = html + dlOthersHtml(mv);
@@ -243,19 +408,31 @@ async function renderDlSheet() {
   body.innerHTML = html + dlOthersHtml(mv);
   wireDlButtons(body, mv);
 }
+/** Her last download speed (bits/s), remembered so the sheet can say how long a film takes. */
+function dlSpeedGuess() { try { return Number(localStorage.getItem('mn_dl_speed')) || 0; } catch { return 0; } }
+setInterval(() => {
+  for (const d of Downloads.all()) { const j = Downloads.job(d.id); if (j && j.speed > 2e5) { try { localStorage.setItem('mn_dl_speed', String(Math.round(j.speed))); } catch { /* fine */ } } }
+}, 10000);
+function dlAutoHtml() {
+  if (typeof isHost !== 'undefined' && isHost) return '';
+  return `<label class="dl-auto"><input type="checkbox" id="dlAuto" ${Downloads.autoOn() ? 'checked' : ''}> <span><b>Save new movies here by themselves</b><br><span class="muted small">The newest 3 are saved ahead of time, so they're ready on movie night. Ones you've watched make room for new ones.</span></span></label>`;
+}
 function dlOthersHtml(mv) {
   const others = Downloads.all().filter((d) => d.id !== mv.id);
-  if (!others.length) return '';
+  if (!others.length) return dlAutoHtml();
   const used = others.reduce((a, d) => a + (d.got || 0), 0);
   return `<div class="field-title">Also on this device <span class="muted small">(${Downloads.gb(used)})</span></div>
-    <div class="dl-list">${others.map((d) => `<div class="dl-row"><span>${escapeHtml(d.title)} <span class="muted small">· ${escapeHtml(d.label)} · ${d.done ? Downloads.gb(d.total) : 'not finished'}${movies.some((m) => m.id === d.id) ? '' : ' · no longer on the laptop'}</span></span><button class="ghost small" data-remove="${escapeHtml(d.id)}">Remove</button></div>`).join('')}</div>`;
+    <div class="dl-list">${others.map((d) => `<div class="dl-row"><span>${escapeHtml(d.title)} <span class="muted small">· ${escapeHtml(d.label)} · ${d.done ? Downloads.gb(d.total) : Downloads.job(d.id) ? 'saving now' : 'not finished'}${d.watchedAt ? ' · watched' : ''}${movies.some((m) => m.id === d.id) ? '' : ' · no longer on the laptop'}</span></span><button class="ghost small" data-remove="${escapeHtml(d.id)}">Remove</button></div>`).join('')}</div>${dlAutoHtml()}`;
 }
 function wireDlButtons(body, mv) {
+  const auto = body.querySelector('#dlAuto');
+  if (auto) auto.onchange = () => Downloads.setAuto(auto.checked);
   body.querySelectorAll('[data-act]').forEach((b) => {
     b.onclick = () => {
       const a = b.dataset.act;
       if (a === 'pause') Downloads.pause(mv.id);
       else if (a === 'resume') Downloads.resume(mv.id);
+      else if (a === 'want1080') { send({ t: 'want1080', movieId: mv.id }); b.disabled = true; b.textContent = 'Asked: the laptop is making it (usually 10-30 min)'; }
       else if (a === 'remove' && confirm('Remove the saved copy from this device? (It stays on the laptop, and you can still stream it.)')) Downloads.remove(mv.id);
     };
   });
