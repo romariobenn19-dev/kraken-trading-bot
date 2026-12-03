@@ -105,6 +105,7 @@ async function loadCover(s) {
 }
 
 function render() {
+  $('studioTop').classList.toggle('hidden', !cfg().pin); // only on his devices (where the PIN was entered)
   const r = names.reader, l = names.listener;
   $('hello').textContent = l ? `Hi ${l} 🌙` : 'Story Time';
   $('sub').textContent = r ? `Stories read to you by ${r}` : 'Stories read to you';
@@ -400,6 +401,7 @@ function mediaSession(s) {
 // ---- Studio (his side): record, then publish -------------------------------------------------------
 let rec = null, chunks = [], recStart = 0, recPaused = 0, pausedAt = 0, recTimer = null, recBlob = null, recDur = 0, analyser = null, meterRaf = 0;
 $('readerBtn').onclick = () => { show('studio'); location.hash = 'studio'; openStudio(); };
+$('studioTop').onclick = () => $('readerBtn').click();
 $('studioBack').onclick = () => { stopMeter(); goLibrary(); };
 function openStudio() {
   const has = !!cfg().pin;
