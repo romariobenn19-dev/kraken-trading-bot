@@ -194,6 +194,11 @@
         <div class="tone-row"><span>🌙 Softer</span><input id="edTone" type="range" min="-100" max="100" step="5" value="0" aria-label="Voice tone: softer to crisper"><span>Crisper ✨</span></div>
         <div class="tone-foot"><span id="edToneVal" class="muted small">As recorded</span><button id="edToneReset" class="ghost small-btn">Reset</button></div>
       </div>
+      <div class="card tone-card">
+        <b>🎵 Music volume</b> <span class="muted small">(the whole story)</span>
+        <div class="tone-row"><span>🔈 Quieter</span><input id="edMusicVol" type="range" min="0" max="200" step="5" value="100" aria-label="Background music volume"><span>Louder 🔊</span></div>
+        <div class="tone-foot"><span id="edMusicVal" class="muted small">Normal</span><button id="edMusicReset" class="ghost small-btn">Reset</button></div>
+      </div>
       <div class="card">
         <b>In this story</b> <span class="muted small">(tap a time to hear it)</span>
         <div id="edCues" class="cue-list"></div>
