@@ -99,6 +99,23 @@
         <details><summary>Add the words <span class="muted">(optional, so she can read along)</span></summary>
           <textarea id="sWords" rows="6" placeholder="Paste the story text here"></textarea></details>
       </div>
+      <div id="micCard" class="card mic-card hidden">
+        <div id="micAsk" class="hidden">
+          <b>🎙️ Your microphone</b>
+          <p class="muted small">Story Time needs your microphone to record. Tap below, then choose <b>Allow</b>.</p>
+          <button id="micAllow" class="primary">Allow microphone</button>
+        </div>
+        <div id="micBlocked" class="hidden">
+          <b>🎙️ The microphone is blocked for Story Time</b>
+          <p class="muted small">The browser won't ask again by itself, so unblock it once:</p>
+          <ol class="small">
+            <li>Tap the icon <b>left of the web address</b> (sliders or padlock) → <b>Permissions</b> / <b>Site settings</b> → <b>Microphone</b> → <b>Allow</b>.</li>
+            <li>Not there? Chrome <b>⋮</b> → <b>Settings</b> → <b>Site settings</b> → <b>Microphone</b> → find this site under <b>Blocked</b> → <b>Allow</b>.</li>
+            <li>Still nothing? Phone <b>Settings</b> → <b>Apps</b> → <b>Chrome</b> → <b>Permissions</b> → <b>Microphone</b> → <b>Allow while using the app</b>.</li>
+          </ol>
+          <button id="micRetry" class="ghost">I've allowed it - check again</button>
+        </div>
+      </div>
       <div class="card rec-card">
         <div class="script-bar">
           <select id="scriptSel" aria-label="Read from a script"></select>
