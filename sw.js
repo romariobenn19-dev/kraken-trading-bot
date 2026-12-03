@@ -1,6 +1,6 @@
 /* Story Time: keep the app itself on the device, so it opens with no connection.
  * (The stories are saved separately, in IndexedDB.) */
-const CACHE = 'storytime-v21';
+const CACHE = 'storytime-v22';
 const SHELL = ['./', 'index.html', 'app.js', 'stage.js', 'enhance.js', 'denoise-worker.js', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

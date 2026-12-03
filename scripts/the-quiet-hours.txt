@@ -1,6 +1,7 @@
 # The Quiet Hours
 A slow lullaby for the two of us, with a music box and soft stars in the background. About 6 minutes. Read it low and unhurried, like you are lying right next to her.
 
+[lines]
 [music: lullaby]
 [voice: velvet]
 
