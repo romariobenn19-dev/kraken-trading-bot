@@ -44,12 +44,7 @@ let seasonShown = undefined;
 function applySeason() {
   const season = currentSeason();
   document.body.dataset.season = season || '';
-  // White Christmas: the three of us on the sofa in a decked-out living room, behind everything.
-  const room = $('seasonRoom');
-  if (room) {
-    const want = (season === 'christmas' || season === 'newyear') && Art.xmasRoom ? season : '';
-    if (room.dataset.drawn !== want) { room.innerHTML = want ? Art.xmasRoom() : ''; room.dataset.drawn = want; }
-  }
+  drawXmasScene();
   const b = $('seasonBanner');
   if (season && SEASONS[season]) { b.textContent = SEASONS[season].banner(); b.classList.remove('hidden'); } else b.classList.add('hidden');
   if (season === seasonShown) return;
@@ -68,6 +63,28 @@ function applySeason() {
   }
   drawDressUp();
 }
+
+// White Christmas: us strolling hand in hand through the snowy trees with our pup, behind everything.
+// Painted once into a still picture (smooth to scroll over), wide for laptops and tall for phones.
+let xmasUrl = null;
+function drawXmasScene() {
+  const el = $('seasonRoom');
+  if (!el) return;
+  const season = document.body.dataset.season;
+  const kind = innerWidth / Math.max(1, innerHeight) < 0.8 ? 'tall' : 'wide';
+  const want = (season === 'christmas' || season === 'newyear') && Art.xmasWalk ? kind : '';
+  if (el.dataset.drawn === want) return;
+  el.dataset.drawn = want;
+  if (xmasUrl) { URL.revokeObjectURL(xmasUrl); xmasUrl = null; }
+  el.classList.toggle('on', !!want);
+  if (!want) { el.style.backgroundImage = ''; return; }
+  try {
+    xmasUrl = URL.createObjectURL(new Blob([Art.xmasWalk(kind)], { type: 'image/svg+xml' }));
+    el.style.backgroundImage = `url("${xmasUrl}")`;
+  } catch { el.classList.remove('on'); } // the snowy trees picture underneath still shows
+}
+let xmasResize = 0;
+addEventListener('resize', () => { clearTimeout(xmasResize); xmasResize = setTimeout(drawXmasScene, 300); });
 
 // =================================================================================
 // Dress-up: the three of us dressed for the movie (and the season)

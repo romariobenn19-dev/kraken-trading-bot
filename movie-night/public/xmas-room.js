@@ -1,7 +1,8 @@
-/* Movie Night - White Christmas living room: the three of us on the sofa, a white flocked tree with
- * gold ornaments, a white fireplace with stockings, snow outside the window, gold fairy lights.
- * Drawn as one SVG (1600 x 1000, sofa in the middle so phones still see us).
- *   Art.xmasRoom()  -> '<svg ...>'
+/* Movie Night - White Christmas: the two of us strolling hand in hand down a snowy path between white
+ * flocked Christmas trees (gold, champagne, pearl and silver ornaments, fairy lights), with our pup
+ * trotting alongside on his lead, and our footprints in the snow behind us.
+ *   Art.xmasWalk('wide' | 'tall')  -> '<svg ...>'   (1600 x 1000 for laptops, 800 x 1500 for phones)
+ * fun.js paints it once into a picture behind the app (a still image: smooth to scroll over).
  */
 'use strict';
 (function () {
@@ -93,105 +94,129 @@
     return `<path d="${d}" fill="none" stroke="#9a8a6a" stroke-width="1.4" opacity=".6"/>${bulbs}`;
   }
 
-  function xmasRoom(opts = {}) {
-    const R = rng(20231214);
-    const W = 1600, H = 1000, FLOOR = 760;
-    const s = [`<svg class="xmas-room" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">`, DEFS];
-    // Walls, panelling, floor
-    s.push(`<rect width="${W}" height="${FLOOR}" fill="url(#xrWall)"/>`);
-    for (let x = 30; x < W; x += 170) s.push(`<rect x="${x}" y="560" width="140" height="170" rx="4" fill="none" stroke="#e2d4bf" stroke-width="3"/>`);
-    s.push(`<rect y="540" width="${W}" height="6" fill="#e7d9c1"/><rect y="${FLOOR - 12}" width="${W}" height="14" fill="#efe5d6"/>`);
-    s.push(`<rect y="${FLOOR}" width="${W}" height="${H - FLOOR}" fill="url(#xrFloor)"/>`);
-    for (let y = FLOOR + 22; y < H; y += 34) s.push(`<path d="M0 ${y} H${W}" stroke="#cdb99c" stroke-width="1.5" opacity=".5"/>`);
-    // The window: a snowy night outside
-    const wx = 520, wy = 110, ww = 560, wh = 430;
-    s.push(`<path d="M${wx} ${wy + wh} V${wy + 120} Q${wx + ww / 2} ${wy - 70} ${wx + ww} ${wy + 120} V${wy + wh} Z" fill="url(#xrNight)"/>`);
-    s.push(`<circle cx="${wx + 420}" cy="${wy + 120}" r="34" fill="#f6f1e2" opacity=".9"/><circle cx="${wx + 420}" cy="${wy + 120}" r="80" fill="#f6f1e2" opacity=".08"/>`);
-    // snowy pines and rooftops outside
-    let hills = `M${wx} ${wy + wh - 70}`;
-    for (let x = wx; x <= wx + ww; x += 40) hills += ` Q${x + 20} ${wy + wh - 100 - R() * 30} ${x + 40} ${wy + wh - 70 - R() * 10}`;
-    s.push(`<path d="${hills} V${wy + wh} H${wx} Z" fill="#e9eef6"/>`);
-    for (let k = 0; k < 9; k++) {
-      const px = wx + 30 + k * 62 + R() * 20, ph = 60 + R() * 70, pb = wy + wh - 60 - R() * 20;
-      s.push(`<path d="M${f(px)} ${f(pb - ph)} L${f(px - ph * 0.32)} ${f(pb)} H${f(px + ph * 0.32)} Z" fill="#2c3754" opacity=".75"/><path d="M${f(px)} ${f(pb - ph)} L${f(px - ph * 0.18)} ${f(pb - ph * 0.45)} H${f(px + ph * 0.18)} Z" fill="#f3f6fb"/>`);
-      if (R() < 0.4) s.push(`<rect x="${f(px - 3)}" y="${f(pb - ph * 0.35)}" width="6" height="8" fill="#ffd98a" opacity=".8"/>`);
-    }
-    for (let k = 0; k < 90; k++) s.push(`<circle cx="${f(wx + R() * ww)}" cy="${f(wy + 40 + R() * (wh - 60))}" r="${f(1 + R() * 2.6)}" fill="#fff" opacity="${f(0.5 + R() * 0.5)}" class="${R() < 0.5 ? 'xr-snow' : ''}"/>`);
-    // window frame and mullions
-    s.push(`<path d="M${wx} ${wy + wh} V${wy + 120} Q${wx + ww / 2} ${wy - 70} ${wx + ww} ${wy + 120} V${wy + wh}" fill="none" stroke="#fffdf8" stroke-width="22"/>`);
-    s.push(`<path d="M${wx + ww / 2} ${wy + 25} V${wy + wh} M${wx} ${wy + 260} H${wx + ww}" stroke="#fffdf8" stroke-width="12"/>`);
-    s.push(`<rect x="${wx - 30}" y="${wy + wh - 4}" width="${ww + 60}" height="18" rx="4" fill="#fffdf8" filter="url(#xrShadow)"/>`);
-    // a white wreath with a gold bow in the window
-    s.push(`<g>${Array.from({ length: 22 }, (_, k) => { const a = (k / 22) * Math.PI * 2; return `<circle cx="${f(wx + ww / 2 + Math.cos(a) * 46)}" cy="${f(wy + 150 + Math.sin(a) * 46)}" r="17" fill="${k % 2 ? '#ffffff' : '#eef1f5'}"/>`; }).join('')}
-      ${Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2 + 0.3; return bauble(wx + ww / 2 + Math.cos(a) * 46, wy + 150 + Math.sin(a) * 46, 6, k % 2 ? 'xrGold' : 'xrPearl'); }).join('')}
-      <path d="M${wx + ww / 2} ${wy + 196} l-26 -14 v28 Z M${wx + ww / 2} ${wy + 196} l26 -14 v28 Z" fill="#d4ae5a"/><circle cx="${wx + ww / 2}" cy="${wy + 196}" r="7" fill="#e8c36a"/></g>`);
-    // sheer curtains, tied back in gold
-    s.push(`<path d="M${wx - 70} 60 H${wx + 40} Q${wx + 30} 300 ${wx + 10} 380 Q${wx + 60} 560 ${wx + 20} ${FLOOR} H${wx - 90} Q${wx - 80} 400 ${wx - 70} 60 Z" fill="url(#xrCurtain)" opacity=".95"/>`);
-    s.push(`<path d="M${wx + ww + 70} 60 H${wx + ww - 40} Q${wx + ww - 30} 300 ${wx + ww - 10} 380 Q${wx + ww - 60} 560 ${wx + ww - 20} ${FLOOR} H${wx + ww + 90} Q${wx + ww + 80} 400 ${wx + ww + 70} 60 Z" fill="url(#xrCurtain)" opacity=".95"/>`);
-    s.push(`<rect x="${wx - 110}" y="52" width="${ww + 220}" height="10" rx="5" fill="#c9a24f"/><circle cx="${wx - 112}" cy="57" r="11" fill="url(#xrGold)"/><circle cx="${wx + ww + 112}" cy="57" r="11" fill="url(#xrGold)"/>`);
-    s.push(`<path d="M${wx - 50} 380 q25 12 50 0 M${wx + ww + 50} 380 q-25 12 -50 0" stroke="url(#xrRibbon)" stroke-width="9" fill="none" stroke-linecap="round"/>`);
-    // fairy lights along the top of the room
-    s.push(swags(R, [[0, 30], [260, 40], [520, 28], [800, 40], [1080, 28], [1340, 40], [1600, 30]], 46));
 
-    // The fireplace (right)
-    const fx = 1220, fw = 330, ftop = 470;
-    s.push(`<g filter="url(#xrShadow)"><rect x="${fx}" y="${ftop}" width="${fw}" height="${FLOOR - ftop}" fill="#fbf8f2"/><rect x="${fx - 24}" y="${ftop - 22}" width="${fw + 48}" height="30" rx="4" fill="#fffdf9"/></g>`);
-    s.push(`<path d="M${fx + 60} ${FLOOR} V${ftop + 110} Q${fx + fw / 2} ${ftop + 50} ${fx + fw - 60} ${ftop + 110} V${FLOOR} Z" fill="#3b302a"/>`);
-    s.push(`<ellipse cx="${fx + fw / 2}" cy="${FLOOR - 40}" rx="230" ry="170" fill="url(#xrFireLight)"/>`);
-    s.push(`<g class="xr-flame"><path d="M${fx + fw / 2 - 70} ${FLOOR - 24} Q${fx + fw / 2 - 60} ${FLOOR - 120} ${fx + fw / 2 - 20} ${FLOOR - 150} Q${fx + fw / 2 - 10} ${FLOOR - 90} ${fx + fw / 2 + 10} ${FLOOR - 170} Q${fx + fw / 2 + 50} ${FLOOR - 110} ${fx + fw / 2 + 40} ${FLOOR - 140} Q${fx + fw / 2 + 80} ${FLOOR - 80} ${fx + fw / 2 + 70} ${FLOOR - 24} Z" fill="url(#xrFire)"/></g>`);
-    s.push(`<rect x="${fx + fw / 2 - 80}" y="${FLOOR - 30}" width="160" height="16" rx="8" fill="#6d4a32"/><rect x="${fx + fw / 2 - 60}" y="${FLOOR - 42}" width="120" height="14" rx="7" fill="#7d573b" transform="rotate(-6 ${fx + fw / 2} ${FLOOR - 35})"/>`);
-    // mantel garland, candles and stockings
-    let garland = '';
-    for (let x = fx - 20; x <= fx + fw + 20; x += 14) garland += `<circle cx="${x}" cy="${f(ftop - 26 + Math.sin(x / 9) * 3)}" r="13" fill="${x % 28 ? '#ffffff' : '#e9edf2'}"/>`;
-    s.push(garland);
-    for (let k = 0; k < 9; k++) s.push(bauble(fx - 6 + k * 41, ftop - 14 + (k % 2) * 6, 7, ORN[k % ORN.length]));
-    for (const [cx, ch] of [[fx + 20, 70], [fx + 48, 50], [fx + fw - 30, 60]]) {
-      s.push(`<rect x="${cx - 9}" y="${ftop - 36 - ch}" width="18" height="${ch}" rx="3" fill="#fffaf0" stroke="#eadcc4"/><ellipse cx="${cx}" cy="${ftop - 46 - ch}" rx="5" ry="10" fill="#ffd27a" class="xr-candle"/><circle cx="${cx}" cy="${ftop - 46 - ch}" r="26" fill="url(#xrGlow)"/>`);
-    }
-    for (const [k, mark] of [[0, '♥'], [1, '♥'], [2, '🐾']]) {
-      const sx = fx + 50 + k * 100, sy = ftop + 10;
-      s.push(`<g transform="rotate(${k === 1 ? -3 : 4} ${sx} ${sy})"><path d="M${sx - 22} ${sy + 22} V${sy + 80} Q${sx - 22} ${sy + 104} ${sx} ${sy + 106} H${sx + 30} Q${sx + 46} ${sy + 104} ${sx + 40} ${sy + 88} Q${sx + 30} ${sy + 78} ${sx + 16} ${sy + 80} V${sy + 22} Z" fill="#ffffff" stroke="#e5dccd" stroke-width="2"/>
-        <rect x="${sx - 28}" y="${sy}" width="50" height="26" rx="8" fill="#e8c36a"/><text x="${sx - 3}" y="${sy + 70}" font-size="20" text-anchor="middle" fill="#c9a24f">${mark}</text></g>`);
-    }
+  const santa = (x, y, w, tilt) => `<g transform="rotate(${tilt} ${x + w / 2} ${y})">
+    <path d="M${x} ${y} Q${x + w * 0.45} ${y - w * 0.9} ${x + w * 1.05} ${y - w * 0.55} Q${x + w * 0.8} ${y - w * 0.3} ${x + w} ${y} Z" fill="#d6363f"/>
+    <path d="M${x + w * 0.2} ${y - w * 0.2} Q${x + w * 0.5} ${y - w * 0.7} ${x + w * 0.95} ${y - w * 0.52}" stroke="#ef6a6f" stroke-width="${w * 0.05}" fill="none" opacity=".6"/>
+    <rect x="${x - 4}" y="${y - 6}" width="${w + 8}" height="13" rx="6.5" fill="#fffaf1"/><circle cx="${x + w * 1.05}" cy="${y - w * 0.55}" r="7" fill="#fffaf1"/></g>`;
+  const shade = (id, a, b, c) => `<radialGradient id="${id}" cx="35%" cy="20%" r="95%"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient>`;
+  const mitten = (x, y, fill) => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="9" ry="10" fill="${fill}" stroke="#c9a24f" stroke-width="1.2"/><path d="M${f(x - 8)} ${f(y - 5)} h16" stroke="#c9a24f" stroke-width="2.4"/>`;
+  const boot = (x, y, w, fill, up) => `<path d="M${f(x)} ${f(y)} h${w} v${up ? 9 : 12} q0 6 -6 6 h-${w + 4} q-6 0 -5 -6 Z" fill="${fill}"/><path d="M${f(x - 1)} ${f(y + 1)} h${w + 2}" stroke="#f6efe3" stroke-width="4"/>`;
 
-    // The tree (left) with gifts
-    s.push(tree(R, 210, FLOOR + 40, 640, 380));
-    s.push(gift(70, FLOOR - 10, 80, 64, '#fffdf9', '#d4ae5a') + gift(165, FLOOR + 6, 62, 48, '#efe3cf', '#ffffff') + gift(240, FLOOR - 4, 70, 58, '#ffffff', '#e2bdb6') + gift(320, FLOOR + 12, 50, 40, '#f2e6d3', '#d4ae5a'));
+  /** Him, walking (drawn in the 120-wide character box; head centred at 60,54). Returns { back, front }. */
+  function walkingHim() {
+    const coat = 'xwHimCoat';
+    const defs = `<defs>${shade(coat, '#e2c49a', '#b98d5f', '#8d6640')}</defs>`;
+    const legs = `<path d="M44 200 L40 262" stroke="#3d4250" stroke-width="17" stroke-linecap="round"/><path d="M74 200 L80 254" stroke="#353a47" stroke-width="17" stroke-linecap="round"/>
+      ${boot(30, 260, 22, '#6d4a32', false)}${boot(72, 250, 20, '#5e3f2a', true)}`;
+    const body = `<path d="M18 120 Q22 100 60 98 Q98 100 102 120 L108 210 Q60 220 12 210 Z" fill="url(#${coat})" stroke="#8d6640" stroke-width="1.4"/>
+      <path d="M60 104 V214" stroke="#8d6640" stroke-width="1.6"/><circle cx="66" cy="140" r="3" fill="#e8c36a"/><circle cx="66" cy="165" r="3" fill="#e8c36a"/><circle cx="66" cy="190" r="3" fill="#e8c36a"/>
+      <path d="M28 196 Q30 150 40 124" stroke="#f0dcbc" stroke-width="2.4" fill="none" opacity=".6"/>
+      <rect x="51" y="86" width="18" height="18" rx="6" fill="#5e3826"/>
+      <path d="M36 102 Q60 118 84 102 Q86 92 60 94 Q34 92 36 102 Z" fill="#fbf6ec" stroke="#e4d6bd" stroke-width="1.4"/>
+      <path d="M66 108 L70 150 L60 152 L58 110 Z" fill="#fbf6ec" stroke="#e4d6bd" stroke-width="1.4"/><path d="M60 146 l2 6 M64 146 l2 6 M68 146 l1 5" stroke="#e4d6bd" stroke-width="1.4"/>
+      <path d="M22 118 Q12 150 14 196" stroke="url(#${coat})" stroke-width="20" fill="none" stroke-linecap="round"/>${mitten(14, 200, '#fbf6ec')}`;
+    const head = Art.him({ face: 'smile', body: false }) + santa(26, 36, 66, -8);
+    return { back: defs + legs + body + head, arm: `<path d="M98 118 Q118 140 128 176" stroke="url(#${coat})" stroke-width="20" fill="none" stroke-linecap="round"/>` };
+  }
+  /** Her, walking (her box is placed 136 units to his right, so our hands meet at x 128). */
+  function walkingHer() {
+    const coat = 'xwHerCoat';
+    const defs = `<defs>${shade(coat, '#ffffff', '#f7f2ea', '#dcd2c4')}<radialGradient id="xwHair" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#d26a42"/><stop offset=".6" stop-color="#9a432b"/><stop offset="1" stop-color="#6a2817"/></radialGradient></defs>`;
+    // long curls down her back, and over her shoulders in front of the coat
+    const hairBack = `<path d="M18 64 Q4 120 14 178 Q30 190 60 186 Q90 190 106 178 Q116 120 102 64 Z" fill="url(#xwHair)"/>`;
+    const hairFront = `<path d="M20 100 Q12 136 22 168 Q28 174 36 166 Q28 134 34 106 Z M100 100 Q108 136 98 168 Q92 174 84 166 Q92 134 86 106 Z" fill="url(#xwHair)"/>
+      <path d="M22 110 Q18 136 26 162 M98 110 Q102 136 94 162" stroke="#ec9468" stroke-width="1.6" fill="none" opacity=".8" stroke-linecap="round"/>`;
+    const legs = `<path d="M46 214 L44 262" stroke="#5a4a48" stroke-width="13" stroke-linecap="round"/><path d="M72 214 L78 254" stroke="#4e403e" stroke-width="13" stroke-linecap="round"/>
+      ${boot(34, 258, 18, '#c9a27a', false)}${boot(72, 248, 17, '#b8916a', true)}`;
+    const body = `<path d="M24 120 Q28 102 60 100 Q92 102 96 120 L112 222 Q60 234 8 222 Z" fill="url(#${coat})" stroke="#d8cdbd" stroke-width="1.4"/>
+      <path d="M8 222 Q60 234 112 222 L111 214 Q60 226 9 214 Z" fill="#ffffff" stroke="#e7dfd3"/>
+      <path d="M60 108 V226" stroke="#e3d9cb" stroke-width="1.4"/><circle cx="54" cy="140" r="3.2" fill="#e8c36a"/><circle cx="54" cy="165" r="3.2" fill="#e8c36a"/>
+      <path d="M28 120 Q30 160 36 206" stroke="#fff" stroke-width="3" fill="none" opacity=".8"/>
+      <path d="M34 104 Q60 124 86 104 Q88 94 60 96 Q32 94 34 104 Z" fill="#fff" stroke="#e7dfd3" stroke-width="1.6"/>
+      ${[0, 1, 2, 3, 4, 5, 6].map((k) => `<circle cx="${36 + k * 8}" cy="${103 + Math.sin(k) * 3}" r="6" fill="#ffffff" stroke="#eee7dc"/>`).join('')}
+      <path d="M98 120 Q108 150 106 196" stroke="url(#${coat})" stroke-width="18" fill="none" stroke-linecap="round"/>${mitten(106, 200, '#f0c9c4')}`;
+    const head = Art.her({ face: 'smile', body: false }) + santa(168 - 136 - 4, 38, 62, 10);
+    return { back: defs + hairBack + legs + body + hairFront + head, arm: `<path d="M24 120 Q4 140 -8 176" stroke="url(#${coat})" stroke-width="18" fill="none" stroke-linecap="round"/>` };
+  }
+  /** Our pup trotting (the app's pup, with legs mid-step, a Santa hat and a gold lead clip). */
+  function walkingPup() {
+    return `<path d="M38 96 L32 118 M62 96 L70 116" stroke="#f4e6cf" stroke-width="10" stroke-linecap="round"/>
+      <ellipse cx="32" cy="120" rx="7" ry="4" fill="#fffaf1"/><ellipse cx="70" cy="118" rx="7" ry="4" fill="#fffaf1"/>
+      ${Art.dog({ face: 'smile' })}${santa(30, 20, 32, 14)}<circle cx="50" cy="74" r="3.4" fill="#e8c36a"/>`;
+  }
 
-    // The rug
-    s.push(`<ellipse cx="800" cy="${FLOOR + 130}" rx="560" ry="110" fill="url(#xrRug)"/>`);
-    // The sofa, and us on it
-    const sx = 430, sw = 740, sy = 470;
-    s.push(`<g filter="url(#xrShadow)"><rect x="${sx}" y="${sy}" width="${sw}" height="240" rx="60" fill="url(#xrSofa)"/></g>`);
-    s.push(`<path d="M${sx + 30} ${sy + 40} Q${sx + sw / 2} ${sy + 10} ${sx + sw - 30} ${sy + 40}" stroke="#e7dccb" stroke-width="3" fill="none"/>`);
-    // pillows behind us
-    s.push(`<rect x="${sx + 40}" y="${sy + 60}" width="120" height="110" rx="26" fill="#e6c77d" transform="rotate(-8 ${sx + 100} ${sy + 115})"/><rect x="${sx + sw - 160}" y="${sy + 60}" width="120" height="110" rx="26" fill="#fffdf8" stroke="#eadcc4" stroke-width="3" transform="rotate(8 ${sx + sw - 100} ${sy + 115})"/>`);
-    s.push(`<path d="M${sx + sw - 140} ${sy + 80} l80 70 M${sx + sw - 60} ${sy + 80} l-80 70" stroke="#efe3cf" stroke-width="6" transform="rotate(8 ${sx + sw - 100} ${sy + 115})"/>`);
-    // the three of us (in Santa hats), from the app's own drawing
-    const face = opts.face || 'smile';
-    const us = Art.couple(face, ['santa']).replace('<svg class="couple"', `<svg class="xr-us" x="${sx + 115}" y="${sy - 105}" width="510" height="347"`);
-    s.push(us);
-    // a white cable-knit blanket over our laps, with gold stripes
-    const bt = sy + 232; // top of the blanket
-    s.push(`<g filter="url(#xrShadow)"><path d="M${sx + 70} ${bt + 26} Q${sx + 120} ${bt - 8} ${sx + 250} ${bt} Q${sx + 370} ${bt - 10} ${sx + 500} ${bt} Q${sx + 630} ${bt - 8} ${sx + 680} ${bt + 26} L${sx + 700} ${sy + 310} H${sx + 50} Z" fill="#fffdf8"/></g>`);
-    for (let k = 0; k < 9; k++) s.push(`<path d="M${sx + 110 + k * 64} ${bt + 8} q-8 14 0 28 q8 14 0 28" stroke="#eee5d6" stroke-width="7" fill="none"/>`);
-    s.push(`<path d="M${sx + 60} ${bt + 48} Q${sx + sw / 2 - 20} ${bt + 38} ${sx + 690} ${bt + 48}" stroke="#d9b866" stroke-width="6" fill="none"/>`);
-    // sofa arms and seat front
-    s.push(`<rect x="${sx - 40}" y="${sy + 110}" width="110" height="200" rx="50" fill="url(#xrSofa)" filter="url(#xrShadow)"/><rect x="${sx + sw - 70}" y="${sy + 110}" width="110" height="200" rx="50" fill="url(#xrSofa)" filter="url(#xrShadow)"/>`);
-    s.push(`<rect x="${sx + 20}" y="${sy + 280}" width="${sw - 40}" height="40" rx="16" fill="#ece2d3"/>`);
-    for (const lx of [sx + 10, sx + sw - 30]) s.push(`<rect x="${lx}" y="${sy + 316}" width="20" height="22" rx="4" fill="#c9a24f"/>`);
-    // coffee table with hot chocolate and popcorn
-    s.push(`<g filter="url(#xrShadow)"><rect x="640" y="${FLOOR + 90}" width="320" height="22" rx="10" fill="#fffdf9"/><rect x="660" y="${FLOOR + 110}" width="14" height="50" fill="#c9a24f"/><rect x="926" y="${FLOOR + 110}" width="14" height="50" fill="#c9a24f"/></g>`);
-    s.push(`<g><rect x="690" y="${FLOOR + 46}" width="40" height="46" rx="8" fill="#ffffff" stroke="#e3d6c2" stroke-width="2"/><path d="M730 ${FLOOR + 58} q18 0 18 14 q0 14 -18 14" stroke="#e3d6c2" stroke-width="5" fill="none"/><ellipse cx="710" cy="${FLOOR + 48}" rx="18" ry="6" fill="#8a5a3c"/><circle cx="702" cy="${FLOOR + 44}" r="6" fill="#fff"/><circle cx="714" cy="${FLOOR + 42}" r="6" fill="#fff"/>
-      <rect x="760" y="${FLOOR + 50}" width="38" height="42" rx="8" fill="#f2e3c4" stroke="#e3d6c2" stroke-width="2"/><ellipse cx="779" cy="${FLOOR + 52}" rx="17" ry="5" fill="#8a5a3c"/>
-      <path d="M840 ${FLOOR + 92} l-12 -46 h104 l-12 46 Z" fill="#ffffff" stroke="#e3d6c2" stroke-width="2"/><path d="M836 ${FLOOR + 60} h96" stroke="#d4ae5a" stroke-width="6"/>
-      ${Array.from({ length: 14 }, (_, k) => `<circle cx="${f(838 + (k % 7) * 15 + (k > 6 ? 7 : 0))}" cy="${f(FLOOR + 44 - (k > 6 ? 10 : 0) - R() * 4)}" r="9" fill="#fff6e0" stroke="#efdcae" stroke-width="1.5"/>`).join('')}</g>`);
-    // steam from the mugs
-    s.push(`<path class="xr-steam" d="M705 ${FLOOR + 30} q-8 -14 0 -26 q8 -12 0 -24 M778 ${FLOOR + 34} q-8 -14 0 -26 q8 -12 0 -24" stroke="#ffffff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".8"/>`);
-    // soft light over the top, so cards and words stay easy to read
+  /** The whole scene. */
+  function xmasWalk(kind = 'wide') {
+    const R = rng(1214);
+    const wide = kind !== 'tall';
+    const W = wide ? 1600 : 800, H = wide ? 1000 : 1500;
+    const hz = wide ? 470 : 700;                 // the horizon (end of the path)
+    const cx = W / 2;
+    const s = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice">`, DEFS,
+      `<defs><linearGradient id="xwSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#faf4ea"/><stop offset=".6" stop-color="#f3e7d6"/><stop offset="1" stop-color="#eadbc6"/></linearGradient>
+       <radialGradient id="xwWarm" cx=".5" cy="${hz / H}" r=".6"><stop offset="0" stop-color="#ffe6b0" stop-opacity=".75"/><stop offset="1" stop-color="#ffe6b0" stop-opacity="0"/></radialGradient>
+       <linearGradient id="xwSnow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f2ef"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+       <linearGradient id="xwPath" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe6da"/><stop offset="1" stop-color="#e6ebf1"/></linearGradient>
+       <radialGradient id="xwBokeh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f3d58e" stop-opacity=".4"/><stop offset=".7" stop-color="#f3d58e" stop-opacity=".18"/><stop offset="1" stop-color="#f3d58e" stop-opacity="0"/></radialGradient>
+       <radialGradient id="xwShadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#8f8a9a" stop-opacity=".35"/><stop offset="1" stop-color="#8f8a9a" stop-opacity="0"/></radialGradient></defs>`];
+    s.push(`<rect width="${W}" height="${H}" fill="url(#xwSky)"/><rect width="${W}" height="${H}" fill="url(#xwWarm)"/>`);
+    for (let k = 0; k < (wide ? 34 : 30); k++) s.push(`<circle cx="${f(R() * W)}" cy="${f(R() * hz * 1.05)}" r="${f(14 + R() * 50)}" fill="url(#xwBokeh)"/>`);
+    // snowy ground and the path winding to the horizon
+    s.push(`<path d="M0 ${hz} Q${W * 0.25} ${hz - 18} ${cx} ${hz} T${W} ${hz} V${H} H0 Z" fill="url(#xwSnow)"/>`);
+    const pw = wide ? 300 : 230;
+    s.push(`<path d="M${cx - 12} ${hz} Q${cx - 40} ${hz + (H - hz) * 0.45} ${cx - pw} ${H} H${cx + pw} Q${cx + 40} ${hz + (H - hz) * 0.45} ${cx + 12} ${hz} Z" fill="url(#xwPath)"/>`);
+    // trees lining the path, far to near (far ones softer)
+    const rows = wide ? 7 : 6;
+    const trees = [];
+    for (let i = 0; i < rows; i++) {
+      const d = i / (rows - 1);                     // 0 far .. 1 near
+      const base = hz + 6 + Math.pow(d, 1.7) * (H - hz) * (wide ? 0.78 : 0.62);
+      const h = (wide ? 110 : 140) + Math.pow(d, 1.5) * (wide ? 640 : 760);
+      const off = 30 + h * 0.36 + Math.pow(d, 1.3) * (wide ? 420 : 120);
+      for (const side of [-1, 1]) trees.push({ x: cx + side * (off + R() * 20), base, h, d });
+      if (wide && d > 0.15 && d < 0.8) for (const side of [-1, 1]) trees.push({ x: cx + side * (off + h * 0.75 + 60), base: base - 8, h: h * 0.85, d: d - 0.05 });
+    }
+    trees.sort((a, b) => a.base - b.base);
+    for (const t of trees) {
+      const g = tree(R, t.x, t.base, t.h, t.h * 0.6);
+      s.push(`<ellipse cx="${f(t.x)}" cy="${f(t.base + 2)}" rx="${f(t.h * 0.36)}" ry="${f(t.h * 0.05)}" fill="#ffffff"/>`);
+      s.push(t.d < 0.35 ? `<g opacity="${f(0.55 + t.d)}" filter="url(#xrBlur)">${g}</g>` : g);
+    }
+    // gentle snowfall
+    for (let k = 0; k < (wide ? 260 : 300); k++) s.push(`<circle cx="${f(R() * W)}" cy="${f(R() * H * 0.92)}" r="${f(1 + R() * 2.8)}" fill="#ffffff" opacity="${f(0.55 + R() * 0.45)}"/>`);
+
+    // us: positions and size
+    const sc = wide ? 1.42 : 1.55;
+    const feet = wide ? H - 46 : H - 60;
+    const himX = cx - (wide ? 230 : 210), top = feet - 276 * sc;
+    const herX = himX + 136 * sc;
+    const pupX = herX + (wide ? 150 : 128) * sc, pupS = sc * 0.95, pupTop = feet - 122 * pupS;
+    // our footprints behind us, back up the path
+    for (let k = 1; k < 16; k++) {
+      const t = k / 16, y = feet - 30 - t * (feet - hz - 30) * 0.95, sz = 1 - t * 0.85, sway = Math.sin(k * 1.7) * 6 * sz;
+      const xs = (x) => cx + (x - cx) * (1 - t * 0.92);
+      for (const [x, w] of [[himX + 60 * sc, 9], [herX + 60 * sc, 7.5]]) s.push(`<ellipse cx="${f(xs(x) + sway + (k % 2 ? -8 : 8) * sz)}" cy="${f(y)}" rx="${f(w * sz)}" ry="${f(4 * sz)}" fill="#d7dce5" opacity=".8"/>`);
+      if (k % 2) s.push(`<g fill="#d7dce5" opacity=".75">${[[-4, 0], [4, 0], [0, -4]].map(([a, b]) => `<circle cx="${f(xs(pupX + 50 * pupS) + a * sz)}" cy="${f(y + b * sz)}" r="${f(2.6 * sz)}"/>`).join('')}</g>`);
+    }
+    // soft shadows on the snow
+    s.push(`<ellipse cx="${f(himX + 60 * sc)}" cy="${f(feet + 8)}" rx="${f(70 * sc)}" ry="${f(12 * sc)}" fill="url(#xwShadow)"/><ellipse cx="${f(herX + 60 * sc)}" cy="${f(feet + 8)}" rx="${f(70 * sc)}" ry="${f(12 * sc)}" fill="url(#xwShadow)"/><ellipse cx="${f(pupX + 50 * pupS)}" cy="${f(feet + 6)}" rx="${f(48 * pupS)}" ry="${f(9 * pupS)}" fill="url(#xwShadow)"/>`);
+    const him = walkingHim(), her = walkingHer();
+    s.push(`<g transform="translate(${f(himX)} ${f(top)}) scale(${sc})">${him.back}</g>`);
+    s.push(`<g transform="translate(${f(herX)} ${f(top + 4 * sc)}) scale(${sc})">${her.back}</g>`);
+    // holding hands (both arms reach in, mittens together, a little heart above)
+    s.push(`<g transform="translate(${f(himX)} ${f(top)}) scale(${sc})">${him.arm}</g><g transform="translate(${f(herX)} ${f(top + 4 * sc)}) scale(${sc})">${her.arm}</g>`);
+    const hx = himX + 128 * sc, hy = top + 182 * sc;
+    s.push(`<g transform="translate(${f(hx)} ${f(hy)}) scale(${sc})">${mitten(-5, 0, '#fbf6ec')}${mitten(5, 2, '#f0c9c4')}</g>`);
+    s.push(Art.heart(hx, hy - 40 * sc, 9 * sc, '#e8b4b0'));
+    // the pup on his lead (from her outer hand)
+    const lx = herX + 106 * sc, ly = top + 4 * sc + 200 * sc, cx2 = pupX + 50 * pupS, cy2 = pupTop + 74 * pupS;
+    s.push(`<g transform="translate(${f(pupX)} ${f(pupTop)}) scale(${f(pupS)})">${walkingPup()}</g>`);
+    s.push(`<path d="M${f(lx)} ${f(ly)} Q${f((lx + cx2) / 2)} ${f(Math.max(ly, cy2) + 40)} ${f(cx2)} ${f(cy2)}" stroke="#c9a24f" stroke-width="3.5" fill="none" stroke-linecap="round"/>`);
+    // a soft light over the top, so cards and words stay easy to read
     s.push(`<rect width="${W}" height="${H}" fill="url(#xrVeil)"/>`);
     s.push('</svg>');
     return s.join('');
   }
-  window.Art.xmasRoom = xmasRoom;
+  window.Art.xmasWalk = xmasWalk;
 })();
