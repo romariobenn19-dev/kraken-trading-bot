@@ -443,10 +443,35 @@ let rec = null, chunks = [], recStart = 0, recPaused = 0, pausedAt = 0, recTimer
 $('readerBtn').onclick = () => { show('studio'); location.hash = 'studio'; openStudio(); };
 $('studioTop').onclick = () => $('readerBtn').click();
 $('studioBack').onclick = () => { stopMeter(); goLibrary(); };
+/** Ask for the microphone up front (and explain how to unblock it if it was blocked before). */
+async function micState() {
+  try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch { return 'prompt'; }
+}
+let micFailed = false; // asking failed: it's blocked, whatever the browser reports
+async function checkMic() {
+  let st = await micState();
+  if (micFailed && st !== 'granted') st = 'denied';
+  $('micCard').classList.toggle('hidden', st === 'granted');
+  $('micAsk').classList.toggle('hidden', st !== 'prompt');
+  $('micBlocked').classList.toggle('hidden', st !== 'denied');
+}
+async function askMic() {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach((t) => t.stop());
+    micFailed = false;
+    toast('Microphone allowed - ready to record 🎙️');
+  } catch { micFailed = true; /* blocked: the card shows how to unblock it */ }
+  checkMic();
+}
+$('micAllow').onclick = askMic;
+$('micRetry').onclick = askMic;
+try { navigator.permissions.query({ name: 'microphone' }).then((p) => { p.onchange = checkMic; }); } catch { /* older browser */ }
 function openStudio() {
   const has = !!cfg().pin;
   $('pinCard').classList.toggle('hidden', has); $('studioMain').classList.toggle('hidden', !has);
   if (has) {
+    checkMic();
     loadPublished();
     const { api, code } = cfg();
     $('herLink').textContent = `${location.origin}${location.pathname}?api=${encodeURIComponent(api)}&code=${code}`;
@@ -627,7 +652,7 @@ const elapsed = () => (rec && rec.state === 'paused' ? pausedAt : Date.now()) - 
 $('recBtn').onclick = async () => {
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
-  catch { toast('The microphone is blocked. Allow it in the browser and try again.'); return; }
+  catch { micFailed = true; checkMic(); $('micCard').classList.remove('hidden'); $('micCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('The microphone is blocked - see the steps above.', 5000); return; }
   const type = recType();
   rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 64000 });
   chunks = []; recPaused = 0; recStart = Date.now();
