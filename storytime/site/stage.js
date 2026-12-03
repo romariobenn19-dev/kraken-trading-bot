@@ -108,6 +108,7 @@
       };
       path('giant', () => pitch(0.74, () => { const lp = ctx.createBiquadFilter(); lp.type = 'lowshelf'; lp.frequency.value = 220; lp.gain.value = 6; const r = reverb(1.6, 3, 0.25); lp.connect(r.in); return { in: lp, out: r.out }; }));
       path('fairy', () => pitch(1.38, () => { const inp = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(1), fb = ctx.createGain(), hp = ctx.createBiquadFilter(); d.delayTime.value = 0.18; fb.gain.value = 0.3; hp.type = 'highpass'; hp.frequency.value = 400; inp.connect(hp).connect(out); hp.connect(d).connect(fb).connect(d); fb.connect(out); return { in: inp, out }; }));
+      path('raw', () => { const g = ctx.createGain(); return { in: g, out: g }; }); // already enhanced: as it is
       path('hall', () => reverb(3.2, 2.2, 0.75));
       path('dream', () => { const inp = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(2), fb = ctx.createGain(), lp = ctx.createBiquadFilter(); d.delayTime.value = 0.32; fb.gain.value = 0.48; lp.type = 'lowpass'; lp.frequency.value = 2200; inp.connect(out); inp.connect(d); d.connect(lp).connect(fb).connect(d); fb.connect(out); const r = reverb(2.5, 2.5, 0.5); out.connect(r.in); return { in: inp, out: r.out }; });
       path('phone', () => { const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), ws = ctx.createWaveShaper(), g = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 380; lp.type = 'lowpass'; lp.frequency.value = 3200; const c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 2.5); } ws.curve = c; g.gain.value = 0.9; hp.connect(lp).connect(ws).connect(g); return { in: hp, out: g }; });
@@ -124,7 +125,10 @@
       this.el.addEventListener('seeked', () => { this.lastT = this.el.currentTime; this.apply(true); });
       if (!this.el.paused) this.start(); // it may have started playing while this was being set up
     }
-    setCues(cues) {
+    /** polish: false for recordings already enhanced on the phone (so they aren't treated twice). */
+    setCues(cues, polish = true) {
+    this.polish = polish !== false;
+    this.voiceNow = undefined;
     this.cues = (cues || []).slice().sort((a, b) => a.t - b.t); this.lastT = this.el.currentTime || 0;
     this.musicNow = undefined; // re-check the music for the new story
     this.apply(true);
@@ -172,8 +176,8 @@
       }
     }
     setVoice(fx, secs) {
-      const now = this.ctx.currentTime;
-      for (const [name, g] of Object.entries(this.paths)) g.gain.setTargetAtTime(name === fx ? 1 : 0, now, secs / 3);
+      const now = this.ctx.currentTime, on = fx === 'none' && this.polish === false ? 'raw' : fx;
+      for (const [name, g] of Object.entries(this.paths)) g.gain.setTargetAtTime(name === on ? 1 : 0, now, secs / 3);
       this.voiceNow = fx;
     }
 

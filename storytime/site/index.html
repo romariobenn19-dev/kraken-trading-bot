@@ -135,6 +135,7 @@
           <button id="stopBtn" class="ghost hidden">Finish</button>
         </div>
         <audio id="preview" controls class="hidden"></audio>
+        <label class="check-row"><input type="checkbox" id="enhOn" checked> ✨ <b>Enhance voice</b> <span class="muted">(AI noise removal, studio EQ, podcast loudness - like CapCut)</span></label>
         <div id="afterRec" class="rec-buttons hidden">
           <button id="redoBtn" class="ghost">Record again</button>
           <button id="previewFx" class="ghost">🎧 Preview &amp; adjust</button>
@@ -189,6 +190,7 @@
         <b>In this story</b> <span class="muted small">(tap a time to hear it)</span>
         <div id="edCues" class="cue-list"></div>
       </div>
+      <button id="edAB" class="ghost wide hidden">🅰🅱 Hear the original</button>
       <button id="edSave" class="primary wide">Save for her ❤️</button>
       <p class="muted small center">Real songs: put music files in the <b>Music</b> folder inside your Story Time folder in Google Drive (e.g. free tracks from Pixabay Music). They show up in the music list.</p>
     </div>
@@ -206,6 +208,7 @@
   <div id="toast" class="toast hidden" role="status"></div>
   <audio id="audio" preload="auto"></audio>
   <script src="stage.js"></script>
+  <script src="enhance.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

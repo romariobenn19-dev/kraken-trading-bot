@@ -72,7 +72,7 @@ function fromFiles(files) {
     return {
       id: f.id, title: meta.title || b, note: meta.note || '', size: f.size, type: f.mime, added: f.created,
       cover: cover ? cover.id : null, words: meta.words || (words && words.text) || '', duration: meta.duration || null,
-      cues: meta.cues || (oldCues ? parse(oldCues.text, []) : []), polish: !!meta.polish, heart: heart ? (parse(heart.text, {}).at || heart.modified) : null,
+      cues: meta.cues || (oldCues ? parse(oldCues.text, []) : []), polish: meta.polish === undefined ? undefined : !!meta.polish, heart: heart ? (parse(heart.text, {}).at || heart.modified) : null,
       metaId: metaFile ? metaFile.id : null, extra: [oldCues, words, cover].filter(Boolean).map((x) => x.id),
     };
   }).sort((a, b) => b.added - a.added);
@@ -263,7 +263,8 @@ async function openStory(s) {
   $('heartBtn').classList.toggle('sent', !!(s.heart || store.get(`st_heart_${s.id}`)));
   $('heartBtn').firstChild.textContent = s.heart || store.get(`st_heart_${s.id}`) ? '💗 ' : '🤍 ';
   audio.pause();
-  const fancy = !!((s.cues && s.cues.length) || s.polish);
+  // (Enhanced recordings without music or effects play on the plain player.)
+  const fancy = !!((s.cues && s.cues.length) || s.polish === true);
   audio = fancy ? fxEl : plainEl;
   $('musicVolRow').classList.toggle('hidden', !fancy);
   $('pLoading').classList.remove('hidden');
@@ -278,7 +279,7 @@ async function openStory(s) {
     audio.playbackRate = Number(store.get('st_speed')) || 1;
     if (fancy) {
       if (!herStage) herStage = new Stage(fxEl, { trackUrl });
-      herStage.setCues(s.cues);
+      herStage.setCues(s.cues, s.polish !== false);
       $('musicVol').value = String(Math.round(herStage.musicLevel * 100));
     }
     audio.addEventListener('loadedmetadata', () => {
@@ -465,6 +466,8 @@ async function askMic() {
   checkMic();
 }
 $('noiseOn').checked = store.get('st_noise') === '1';
+$('enhOn').checked = store.get('st_enh') !== '0';
+$('enhOn').onchange = () => { store.set('st_enh', $('enhOn').checked ? '1' : '0'); enhancedCache = null; };
 $('noiseOn').onchange = () => store.set('st_noise', $('noiseOn').checked ? '1' : '0');
 $('micAllow').onclick = askMic;
 $('micRetry').onclick = askMic;
@@ -723,19 +726,21 @@ async function publishNow() {
   if (!title) { toast('Give the story a title first.'); show('studio'); $('sTitle').focus(); return false; }
   if (!recBlob) return false;
   const btn = $('publishBtn'); btn.disabled = true;
+  const fin = await finalRecording();
+  const upBlob = fin.blob;
   const PIECE = 9 * 1024 * 1024; // (a multiple of 3 bytes isn't needed: each piece is decoded on its own)
-  const count = Math.max(1, Math.ceil(recBlob.size / PIECE));
+  const count = Math.max(1, Math.ceil(upBlob.size / PIECE));
   const uploadId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  const type = recBlob.type || 'audio/webm';
+  const type = upBlob.type || 'audio/webm';
   const ext = /mp4|m4a|aac/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : /mpeg|mp3/.test(type) ? 'mp3' : /wav/.test(type) ? 'wav' : 'webm';
   try {
     for (let i = 0; i < count; i++) {
       $('pubMsg').textContent = `Publishing… ${Math.round((i / count) * 100)}%`;
-      const data = await blobToBase64(recBlob.slice(i * PIECE, (i + 1) * PIECE));
+      const data = await blobToBase64(upBlob.slice(i * PIECE, (i + 1) * PIECE));
       const r = await apiPost({ action: 'upload', pin: cfg().pin, folder: '', name: `${title.replace(/[\\/:*?"<>|]/g, '').slice(0, 110) || 'Story'}.${ext}`, mime: type, uploadId, index: i, count, data });
       if (i === count - 1) {
         // The story's details live next to it, in data/<id>.json.
-        await writeData(`${r.id}.json`, { title, note: $('sNote').value.trim(), words: $('sWords').value.trim(), duration: Math.round(recDur) || null, cues: recCues || [], polish: true });
+        await writeData(`${r.id}.json`, { title, note: $('sNote').value.trim(), words: $('sWords').value.trim(), duration: Math.round(recDur) || null, cues: recCues || [], polish: !fin.enhanced });
       }
     }
     $('pubMsg').textContent = '';
@@ -748,10 +753,29 @@ async function publishNow() {
   finally { btn.disabled = false; }
 }
 // Hear it exactly as she will (polished voice, music, sounds, voice effects) and adjust, before publishing.
-$('previewFx').onclick = () => {
+$('previewFx').onclick = async () => {
   if (!recBlob) return;
-  openEditor({ draft: true, id: 'draft', title: $('sTitle').value.trim() || 'Your new recording', cues: recCues || [], duration: recDur, blob: recBlob }, studioMusic);
+  const fin = await finalRecording();
+  if (!fin) return;
+  openEditor({ draft: true, id: 'draft', title: $('sTitle').value.trim() || 'Your new recording', cues: recCues || [], duration: recDur, blob: fin.blob, original: fin.enhanced ? recBlob : null, polish: !fin.enhanced }, studioMusic);
 };
+/** The recording as she'll get it: enhanced on this phone (once), unless switched off. */
+let enhancedCache = null;
+async function finalRecording() {
+  if (!$('enhOn').checked || !window.Enhance) return { blob: recBlob, enhanced: false };
+  if (enhancedCache && enhancedCache.src === recBlob) return enhancedCache;
+  const msg = $('pubMsg');
+  try {
+    const t0 = Date.now();
+    const r = await Enhance.run(recBlob, (step, f) => { msg.textContent = `✨ ${step}${f > 0 && f < 1 ? ` ${Math.round(f * 100)}%` : ''}`; });
+    msg.textContent = `✨ Enhanced in ${Math.max(1, Math.round((Date.now() - t0) / 1000))} s: noise removed, studio EQ, podcast loudness.`;
+    enhancedCache = { src: recBlob, blob: r.blob, enhanced: true };
+    return enhancedCache;
+  } catch (e) {
+    msg.textContent = `Couldn't enhance this one (${e.message}) - it will go out as recorded.`;
+    return { blob: recBlob, enhanced: false };
+  }
+}
 
 // ---- Editor (his side): music, voice effects and sounds on a published story ----------------------
 const edEl = new Audio();
@@ -770,7 +794,9 @@ async function openEditor(s, music) {
     const blob = s.draft ? s.blob : await getAudio(s, (f) => { $('edLoading').textContent = `Loading the recording… ${Math.round(f * 100)}%`; });
     edEl.src = URL.createObjectURL(blob);
     if (!edStage) edStage = new Stage(edEl, { trackUrl });
-    edStage.setCues(edCues);
+    edStage.setCues(edCues, s.polish !== false);
+    $('edAB').classList.toggle('hidden', !(s.draft && s.original));
+    $('edAB').textContent = '🅰🅱 Hear the original';
     $('edLoading').classList.add('hidden'); $('edMain').classList.remove('hidden');
     edEl.onloadedmetadata = () => edDraw();
     edDraw();
@@ -799,7 +825,17 @@ function edDraw() {
   }
   $('endVoice').classList.toggle('hidden', !edOpenVoice);
 }
-function edChanged() { edStage.setCues(edCues); edDraw(); }
+function edChanged() { edStage.setCues(edCues, edStory.polish !== false); edDraw(); }
+// Before / after: swap between the enhanced and the original recording at the same moment.
+$('edAB').onclick = () => {
+  const s = edStory; if (!s || !s.original) return;
+  const t = edEl.currentTime, playing = !edEl.paused;
+  s.showingOriginal = !s.showingOriginal;
+  edEl.src = URL.createObjectURL(s.showingOriginal ? s.original : s.blob);
+  edEl.onloadedmetadata = () => { edEl.currentTime = t; if (playing) edEl.play().catch(() => {}); edDraw(); };
+  $('edAB').textContent = s.showingOriginal ? '✨ Hear it enhanced' : '🅰🅱 Hear the original';
+  toast(s.showingOriginal ? 'Original recording' : 'Enhanced ✨');
+};
 edEl.onplay = () => { $('edPlay').textContent = '❚❚'; clearInterval(edTimer); edTimer = setInterval(edDraw, 250); };
 edEl.onpause = () => { $('edPlay').textContent = '▶'; clearInterval(edTimer); edDraw(); };
 $('edPlay').onclick = () => (edEl.paused ? edEl.play().catch(() => {}) : edEl.pause());
