@@ -44,6 +44,12 @@ let seasonShown = undefined;
 function applySeason() {
   const season = currentSeason();
   document.body.dataset.season = season || '';
+  // White Christmas: the three of us on the sofa in a decked-out living room, behind everything.
+  const room = $('seasonRoom');
+  if (room) {
+    const want = (season === 'christmas' || season === 'newyear') && Art.xmasRoom ? season : '';
+    if (room.dataset.drawn !== want) { room.innerHTML = want ? Art.xmasRoom() : ''; room.dataset.drawn = want; }
+  }
   const b = $('seasonBanner');
   if (season && SEASONS[season]) { b.textContent = SEASONS[season].banner(); b.classList.remove('hidden'); } else b.classList.add('hidden');
   if (season === seasonShown) return;
