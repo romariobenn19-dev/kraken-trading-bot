@@ -100,6 +100,16 @@
           <textarea id="sWords" rows="6" placeholder="Paste the story text here"></textarea></details>
       </div>
       <div class="card rec-card">
+        <div class="script-bar">
+          <select id="scriptSel" aria-label="Read from a script"></select>
+          <button id="tpSmaller" class="chip" aria-label="Smaller text">A−</button><button id="tpBigger" class="chip" aria-label="Bigger text">A+</button>
+        </div>
+        <div id="scriptPasteBox" class="hidden">
+          <textarea id="scriptPaste" rows="8" placeholder="Paste a story script here. Markers like [music: cosy], [sound: rain], [voice: dream] ... [voice: off] go on their own lines between paragraphs."></textarea>
+          <button id="scriptUse" class="ghost">Use this script</button>
+        </div>
+        <div id="prompter" class="prompter hidden" tabindex="0" aria-label="Teleprompter"></div>
+        <div id="tpRow" class="tp-row hidden"><span class="muted small">Tap the text when you finish a paragraph. Music, sounds and voice effects are placed for you.</span><button id="tpBack" class="chip">◂ Back a paragraph</button></div>
         <div class="meter"><i id="meter"></i></div>
         <div id="recTime" class="rec-time">0:00</div>
         <div class="rec-buttons">
