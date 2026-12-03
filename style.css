@@ -178,3 +178,6 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 .mic-card { border-color: rgba(255, 213, 138, .5); }
 .mic-card ol { padding-left: 20px; line-height: 1.6; }
 .mic-card button { margin-top: 8px; }
+
+.check-row { display: flex; gap: 8px; align-items: flex-start; text-align: left; font-size: 14px; margin: 6px 0; color: var(--text); }
+.check-row input { width: auto; margin: 3px 0 0; }
