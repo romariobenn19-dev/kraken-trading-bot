@@ -25,8 +25,33 @@
     return out;
   }
 
-  /** 1. AI noise removal, 10 ms at a time. */
+  /** 1. AI noise removal, split across several cores (each part starts 1 s early so the AI settles in). */
   async function denoise(x, onProgress) {
+    const parts = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1, Math.ceil(x.length / (RATE * 20))));
+    if (parts > 1 && window.Worker) {
+      try { return await denoiseParallel(x, parts, onProgress); } catch { /* fall back to one core */ }
+    }
+    return denoiseOne(x, onProgress);
+  }
+  async function denoiseParallel(x, parts, onProgress) {
+    const WARM = RATE, size = Math.ceil(x.length / parts), out = new Float32Array(x.length), prog = new Array(parts).fill(0);
+    const rnnoiseUrl = new URL('vendor/rnnoise.js', document.baseURI).href, workerUrl = new URL('denoise-worker.js', document.baseURI).href;
+    await Promise.all(Array.from({ length: parts }, (_, k) => new Promise((ok, no) => {
+      const start = k * size, from = Math.max(0, start - WARM), end = Math.min(x.length, start + size);
+      const w = new Worker(workerUrl, { type: 'module' });
+      w.onmessage = (e) => {
+        if (e.data.progress != null) { prog[k] = e.data.progress; if (onProgress) onProgress(prog.reduce((a, b) => a + b, 0) / parts); return; }
+        w.terminate();
+        if (e.data.error) return no(new Error(e.data.error));
+        out.set(e.data.out.subarray(0, end - start), start); ok();
+      };
+      w.onerror = (e) => { w.terminate(); no(new Error(e.message || 'worker failed')); };
+      const piece = x.slice(from, end);
+      w.postMessage({ x: piece, warm: start - from, rnnoiseUrl }, [piece.buffer]);
+    })));
+    return out;
+  }
+  async function denoiseOne(x, onProgress) {
     if (!rnnoise) rnnoise = await (await import('./vendor/rnnoise.js')).Rnnoise.load();
     const st = rnnoise.createDenoiseState(), N = rnnoise.frameSize, out = new Float32Array(x.length), frame = new Float32Array(N);
     try {
@@ -85,17 +110,22 @@
   }
 
   /** 4. To -16 LUFS, then a look-ahead limiter at -1 dB so nothing clips. */
-  function loudness(x, measured, target = -16) {
+  async function loudness(x, measured, target = -16) {
     const g = Math.pow(10, (target - measured) / 20), ceil = Math.pow(10, -1 / 20);
-    const look = Math.round(RATE * 0.005), rel = Math.exp(-1 / (RATE * 0.08));
-    const out = new Float32Array(x.length);
+    const look = Math.round(RATE * 0.005), rel = Math.exp(-1 / (RATE * 0.08)), n = x.length;
+    // The loudest sample over the next 5 ms, for every sample, in one pass (blocks of 'look').
+    const ahead = new Float32Array(n);
+    const B = look, nb = Math.ceil(n / B), bmax = new Float32Array(nb);
+    for (let b = 0; b < nb; b++) { let m = 0; for (let i = b * B, e = Math.min(n, i + B); i < e; i++) { const a = Math.abs(x[i]); if (a > m) m = a; } bmax[b] = m; }
+    for (let i = 0; i < n; i++) { const b = Math.floor(i / B); ahead[i] = Math.max(bmax[b], b + 1 < nb ? bmax[b + 1] : 0) * g; }
+    const out = new Float32Array(n);
     let env = 1;
-    for (let i = 0; i < x.length; i++) {
-      let peak = 0; // the loudest sample in the next 5 ms (checked every 32 samples, cheap enough)
-      if (i % 32 === 0 || env < 1) for (let j = i; j < Math.min(x.length, i + look); j += 4) peak = Math.max(peak, Math.abs(x[j] * g));
-      const need = peak > ceil ? ceil / peak : 1;
+    for (let i = 0; i < n; i++) {
+      const need = ahead[i] > ceil ? ceil / ahead[i] : 1;
       env = need < env ? need : 1 - (1 - env) * rel;
-      out[i] = Math.max(-ceil, Math.min(ceil, x[i] * g * env));
+      const y = x[i] * g * env;
+      out[i] = y > ceil ? ceil : y < -ceil ? -ceil : y;
+      if ((i & 0x3ffff) === 0) await new Promise((r) => setTimeout(r)); // keep the screen responsive
     }
     return out;
   }
@@ -138,7 +168,7 @@
     x = await studio(x);
     onStep('Making it podcast-loud…', 0);
     const mid = await lufs(x);
-    x = loudness(x, mid);
+    x = await loudness(x, mid);
     onStep('Saving…', 0);
     const out = await save(x);
     onStep('Done', 1);
