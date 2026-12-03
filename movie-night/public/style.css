@@ -1009,3 +1009,45 @@ a.tab-link { text-decoration: none; display: inline-flex; align-items: center; }
 .dl-ok { color: var(--accent); font-weight: 700; margin: 0; }
 .dl-list { display: grid; gap: 6px; }
 .dl-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+/* ===================================================================================
+   White Christmas (all of December, and New Year): white flocked trees with gold,
+   champagne, pearl and silver ornaments; ivory, champagne and gold everywhere.
+   =================================================================================== */
+body[data-season="christmas"], body[data-season="newyear"] {
+  --bg: #f6efe4;
+  --bg-2: #eee2d0;
+  --panel: #fffdf9;       /* snow white */
+  --panel-2: #f7f0e4;     /* ivory */
+  --line: #e7d9c1;        /* champagne */
+  --text: #3a2d25;        /* warm cocoa */
+  --muted: #84705f;
+  --accent: #94681b;      /* deep gold (readable on white) */
+  --accent-2: #b9c2cd;    /* silver */
+  --accent-soft: #e3c77e; /* soft gold */
+  --caramel: #c9a24f;
+  --shadow: 0 12px 32px rgba(120, 92, 50, .14), 0 2px 6px rgba(120, 92, 50, .08);
+  --glow: 0 8px 22px rgba(176, 132, 48, .35), 0 0 0 1px rgba(255, 255, 255, .35) inset;
+  background: #f6efe4;
+}
+body[data-season="christmas"]::before, body[data-season="newyear"]::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: url("/xmas-wide.svg") center bottom / cover no-repeat;
+}
+@media (max-aspect-ratio: 4/5) {
+  body[data-season="christmas"]::before, body[data-season="newyear"]::before { background-image: url("/xmas-tall.svg"); }
+}
+body[data-season="christmas"] button.primary, body[data-season="newyear"] button.primary,
+body[data-season="christmas"] .tab.on, body[data-season="newyear"] .tab.on {
+  background: linear-gradient(135deg, #e2c06e 0%, #b88a32 48%, #8c6219 100%); color: #fff; text-shadow: 0 1px 2px rgba(80, 52, 10, .45);
+}
+/* (plain buttons already follow the ivory palette; the see-through ones on dark backgrounds stay as they are) */
+body[data-season="christmas"] .season-banner, body[data-season="newyear"] .season-banner {
+  background: linear-gradient(90deg, rgba(255, 255, 255, .92), rgba(247, 236, 214, .92)); color: #86600f; border: 1px solid #ead9b4;
+  box-shadow: 0 6px 18px rgba(176, 132, 48, .14);
+}
+body[data-season="christmas"] .tile-act, body[data-season="newyear"] .tile-act,
+body[data-season="christmas"] .tile-badge, body[data-season="newyear"] .tile-badge { background: rgba(255, 255, 255, .95); }
+/* falling snow and gold sparkle (white snow would vanish on a white background) */
+body[data-season="christmas"] .season-fx span { color: #b9c4d2; text-shadow: 0 0 6px #fff, 0 0 2px #fff; opacity: .9; }
+body[data-season="christmas"] .season-fx span:nth-child(3n) { color: #d4b05c; }

@@ -28,7 +28,7 @@ function currentSeason(d = new Date()) {
   return null;
 }
 const SEASONS = {
-  christmas: { fx: ['❄', '❅', '❆'], banner: () => `🎄 Merry Christmas, ${coupleNames()}! Cosy movie season is here.` },
+  christmas: { fx: ['❄', '❅', '❆', '✦'], banner: () => `🤍 Merry Christmas, ${coupleNames()}! A white Christmas of cosy movie nights ✨` },
   halloween: { fx: ['🦇', '🎃', '👻'], banner: () => '🎃 Spooky season: scary movies hit different under a blanket.' },
   valentine: { fx: ['💗', '💕', '🌹'], banner: () => `💘 Happy Valentine's week, ${coupleNames()}!` },
   newyear: { fx: ['🎉', '✨', '🥂'], banner: () => '🎆 Happy New Year! Here\'s to a year of movie nights.' },
