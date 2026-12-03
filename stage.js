@@ -4,7 +4,7 @@
  *   const stage = new Stage(audioElement, { trackUrl: (id) => Promise<url> });
  *   stage.setCues([{ t, type: 'music', mood }, { t, end, type: 'voice', fx }, { t, type: 'sfx', sfx }]);
  *
- * Moods:   sleepy romantic cosy magical mystery adventure off, or 'track:<id>' (a real music file)
+ * Moods:   sleepy romantic cosy magical mystery adventure lullaby off, or 'track:<id>' (a real music file)
  * Voice:   giant fairy hall dream phone whisper
  * Sounds:  thunder rain wind waves heartbeat knock chimes footsteps birds
  */
@@ -16,6 +16,8 @@
     cosy: { label: '🏡 Cosy', chords: [[43, 47, 50, 57], [40, 43, 47, 50], [48, 52, 55, 62], [50, 54, 57, 64]], bar: 6, cut: 1300, notes: 0.35, oct: 67, vol: 0.6 },
     magical: { label: '🔮 Magical', chords: [[48, 52, 55, 59, 66], [50, 54, 57, 62], [52, 55, 59, 66], [45, 52, 57, 59]], bar: 6, cut: 2600, notes: 0.8, oct: 79, vol: 0.5 },
     mystery: { label: '🕯️ Mystery', chords: [[45, 48, 52, 59], [41, 45, 48, 55], [38, 45, 50, 53], [40, 44, 47, 53]], bar: 8, cut: 800, notes: 0.22, oct: 69, vol: 0.6, minor: true },
+    // A music box in waltz time, with tiny twinkles all around and a soft hum underneath.
+    lullaby: { label: '🌟 Lullaby (music box)', box: true, beat: 0.92, vol: 0.5 },
     adventure: { label: '⛵ Adventure', chords: [[50, 54, 57, 62], [45, 49, 52, 57], [47, 50, 54, 59], [43, 47, 50, 55]], bar: 4, cut: 2000, notes: 0.6, oct: 74, vol: 0.55, pulse: true },
   };
   const VOICE = {
@@ -189,7 +191,8 @@
       this.music = null; this.musicNow = mood;
       if (!mood) return;
       this.musicBus.gain.setTargetAtTime(this.musicLevel, now, 0.8);
-      this.music = String(mood).startsWith('track:') ? this.track(mood.slice(6)) : this.synth(MOODS[mood] || MOODS.cosy);
+      const m = MOODS[mood] || MOODS.cosy;
+      this.music = String(mood).startsWith('track:') ? this.track(mood.slice(6)) : m.box ? this.musicBox(m) : this.synth(m);
     }
     /** A real music file (from his Drive "Music" folder), looped softly. */
     track(id) {
@@ -206,6 +209,93 @@
       })();
       return { stop: (when) => { stopped = true; g.gain.setTargetAtTime(0, ctx.currentTime, 1); if (src) src.stop(when + 1); } };
     }
+    /**
+     * The lullaby: a little music box playing a slow waltz (an original tune, F major), every other time
+     * round as soft rocking broken chords instead, over a quiet hum, with tiny twinkles drifting
+     * left and right like stars.
+     */
+    musicBox(m) {
+      const ctx = this.ctx, out = ctx.createGain(); out.gain.value = 0;
+      out.connect(this.musicBus); out.connect(this.reverbBus);
+      out.gain.setTargetAtTime(m.vol, ctx.currentTime, 1.5);
+      const B = m.beat, BAR = B * 3;
+      // chords (low, for the hum) and the tune: [midi, beats] per bar, 3 beats a bar
+      const CH = [[41, 53, 57, 60], [38, 50, 53, 57], [34, 50, 53, 58], [36, 48, 52, 55], [41, 53, 57, 60], [33, 48, 52, 57], [34, 50, 53, 58], [36, 48, 52, 55]];
+      const TUNE = [
+        [[81, 1], [84, 0.5], [81, 0.5], [77, 1]],
+        [[86, 1.5], [84, 0.5], [81, 1]],
+        [[82, 1], [86, 0.5], [84, 0.5], [82, 1]],
+        [[81, 1], [79, 1], [0, 1]],
+        [[81, 1], [84, 0.5], [89, 0.5], [88, 1]],
+        [[88, 1.5], [86, 0.5], [84, 1]],
+        [[86, 1], [84, 0.5], [82, 0.5], [81, 1]],
+        [[79, 1], [81, 0.5], [79, 0.5], [77, 1]],
+      ];
+      const live = [];
+      const human = () => (Math.random() - 0.5) * 0.03;
+      // A music-box tine: bright attack, a few metallic overtones, a long soft ring.
+      const tine = (n, at, v, pan = 0) => {
+        const f = hz(n), g = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0006, at + 2.8);
+        for (const [mul, amp] of [[1, 1], [2.756, 0.22], [5.404, 0.07], [2, 0.12]]) {
+          const o = ctx.createOscillator(), a = ctx.createGain();
+          o.type = 'sine'; o.frequency.value = f * mul; o.detune.value = (Math.random() - 0.5) * 6;
+          a.gain.value = amp;
+          if (mul > 2.1) { a.gain.setValueAtTime(amp, at); a.gain.exponentialRampToValueAtTime(0.0001, at + 0.5); } // overtones fade fast
+          o.connect(a).connect(g); o.start(at); o.stop(at + 2.9); live.push(o);
+        }
+        if (p) { p.pan.value = pan; g.connect(p).connect(out); } else g.connect(out);
+      };
+      // The hum: two soft sine voices on the chord, breathing in and out with each bar.
+      const hum = (chord, at) => {
+        for (const n of chord.slice(0, 3)) {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = n < 45 ? 'triangle' : 'sine'; o.frequency.value = hz(n);
+          const v = n < 45 ? 0.05 : 0.022;
+          g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + BAR * 0.4); g.gain.linearRampToValueAtTime(0, at + BAR * 1.15);
+          o.connect(g).connect(out); o.start(at); o.stop(at + BAR * 1.2); live.push(o);
+        }
+      };
+      let bar = 0, next = ctx.currentTime + 0.3, alive = true, lastTw = 0;
+      const schedule = () => {
+        if (!alive) return;
+        while (next < ctx.currentTime + 2) {
+          const i = bar % 8, round = Math.floor(bar / 8), chord = CH[i];
+          hum(chord, next);
+          if (round % 2 === 0) {
+            // the tune, with a soft low note on each bar's first beat
+            let t = 0;
+            for (const [n, beats] of TUNE[i]) { if (n) tine(n, next + t * B + human(), 0.11, (Math.random() - 0.5) * 0.3); t += beats; }
+            tine(chord[1] + 12, next + human(), 0.05, -0.2);
+          } else {
+            // rocking broken chords, up and back down: 1 5 8 10 8 5
+            const [, r, third, fifth] = chord;
+            const seq = [r + 12, fifth + 12, r + 24, third + 24, r + 24, fifth + 12];
+            seq.forEach((n, k) => tine(n, next + k * (B / 2) + human(), 0.065, k % 2 ? 0.25 : -0.25));
+          }
+          // twinkles: tiny high glints from the chord, here and there, drifting left and right
+          for (let k = 0; k < 3; k++) {
+            const at = next + Math.random() * BAR;
+            if (Math.random() < 0.55 && at - lastTw > 0.5) {
+              lastTw = at;
+              const n = chord[1 + Math.floor(Math.random() * 3)] % 12 + 96 + (Math.random() < 0.35 ? 12 : 0);
+              tine(n, at, 0.028 + Math.random() * 0.02, Math.random() * 1.6 - 0.8);
+            }
+          }
+          next += BAR; bar++;
+        }
+      };
+      schedule();
+      const timer = setInterval(schedule, 500);
+      return {
+        stop: (when) => {
+          alive = false; clearInterval(timer);
+          out.gain.setTargetAtTime(0, ctx.currentTime, 1.4);
+          setTimeout(() => { for (const o of live) { try { o.stop(); } catch { /* done */ } } out.disconnect(); }, Math.max(0, (when - ctx.currentTime) * 1000) + 4000);
+        },
+      };
+    }
+
     /** Gentle generated music: warm pads changing chord, with soft chime / piano-like notes. */
     synth(m) {
       const ctx = this.ctx, out = ctx.createGain(); out.gain.value = 0; out.connect(this.musicBus);
