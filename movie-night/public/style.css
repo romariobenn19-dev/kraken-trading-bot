@@ -1121,3 +1121,7 @@ video.cuddle-tv { transition: transform 1.2s cubic-bezier(.4, 0, .2, 1); }
   .kiss-scene .kx-l, .kiss-scene .kx-r, .kiss-scene .kx-heart, .kiss-scene .kx-spark, .cuddle-room .cu-tail, .cuddle-ask.ask { animation: none; }
   video.cuddle-tv { transition: none; }
 }
+.https-note { flex-direction: column; align-items: stretch; }
+.https-note .note-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.https-note .note-line span { flex: 1 1 260px; }
+.https-note .note-line.ok { opacity: .9; }

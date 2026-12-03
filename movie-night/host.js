@@ -104,7 +104,7 @@ function killTree(proc) {
   else proc.kill();
 }
 
-module.exports = function createHost({ ROOT, LIBRARY, config, saveConfig, sendToHosts, libraryChanged, links, onMovieDeleted, restart, savePersonal, openPhotosFolder, httpsStatus, retryHttps, tmdb, onMovieReady, watching = () => false, currentMovie = () => null }) {
+module.exports = function createHost({ ROOT, LIBRARY, config, saveConfig, sendToHosts, libraryChanged, links, onMovieDeleted, restart, savePersonal, openPhotosFolder, httpsStatus, retryHttps, setHerAccess, autostart, fixAutostart, tmdb, onMovieReady, watching = () => false, currentMovie = () => null }) {
   const FFMPEG = findTool('ffmpeg');
   const FFPROBE = findTool('ffprobe');
   const version = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
@@ -409,7 +409,7 @@ module.exports = function createHost({ ROOT, LIBRARY, config, saveConfig, sendTo
     try {
       if (req.method === 'GET' && pathname === '/api/host/info') {
         return json(res, 200, {
-          version: version(), links: links(), https: httpsStatus(), ...hevcDevices(), tmdbKey: tmdb && tmdb.hasKey(),
+          version: version(), links: links(), https: httpsStatus(), autostart: autostart ? autostart() : null, ...hevcDevices(), tmdbKey: tmdb && tmdb.hasKey(),
           ffmpegFound: !spawnSync(FFMPEG, ['-version'], { windowsHide: true }).error,
           freeGb: freeSpaceGb(LIBRARY), watchFolder: watcher.folder(), recentError: recentError(),
         });
@@ -520,6 +520,8 @@ module.exports = function createHost({ ROOT, LIBRARY, config, saveConfig, sendTo
         return json(res, 200, { folder: watcher.folder() });
       }
       if (pathname === '/api/host/https-retry') { await retryHttps(); return json(res, 200, httpsStatus()); }
+      if (pathname === '/api/host/her-access') { await setHerAccess(body.mode); return json(res, 200, { https: httpsStatus(), links: links() }); }
+      if (pathname === '/api/host/autostart-fix') return json(res, 200, fixAutostart());
       return json(res, 404, { error: 'Not found' });
     } catch (e) {
       return json(res, 500, { error: e.message });

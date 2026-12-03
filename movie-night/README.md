@@ -24,16 +24,21 @@ Watch movies together from different places. Your laptop does all the heavy work
    - puts a **Movie Night** icon on your desktop and in the Start menu
    - makes Movie Night start by itself whenever Windows starts
    - opens the app
-3. **Install Tailscale** (free private connection between your devices): <https://tailscale.com/download/windows>. Sign in.
+3. **Install Tailscale** on the laptop only: <https://tailscale.com/download/windows>. Sign in. It's what gives her a secure link to your laptop from anywhere. She doesn't need it.
+4. The first time, a note under **Her link** asks for a one-time OK in Tailscale. Click **Open Tailscale**, approve it, then click **I've done it — check again**.
 
 If Windows says *"Windows protected your PC"*, click **More info**, then **Run anyway**.
 
 ## Setup on her tablet (once)
 
-1. You: in the Tailscale admin console (<https://login.tailscale.com/admin/machines>), click **⋯** next to your laptop, then **Share…**, and send her the invite.
-2. Her: install **Tailscale** from the Play Store, sign in, accept your invite, and switch it **on**.
-3. You: in Movie Night on your laptop, click **Copy** next to **Her link** and send it to her.
-4. Her: open the link in Chrome, type her name, and bookmark it (or add it to her home screen).
+1. You: in Movie Night on your laptop, click **Copy** next to **Her link** and send it to her.
+2. Her: open the link in Chrome, type her name, and tap **⬇ Install app** (or add it to her home screen).
+
+That's all: she doesn't need Tailscale or any other app. Her link (`https://…ts.net/?key=…`) opens like a normal website. The secret key at the end is what keeps everyone else out, so only send it to her. (An address that guesses wrong keys 30 times is shut out for 15 minutes.)
+
+If she already has Tailscale from before, she can switch it off or uninstall it; her link and installed app keep working.
+
+Prefer it private? Click **Tailscale devices only** in the note under **Her link**. Then she needs Tailscale on again, as before.
 
 ## What's in the app
 
@@ -104,7 +109,7 @@ The first step toward your own game: tap **🎮 Our world** at the top of Movie 
 
 **Laptop:** open Movie Night in Chrome or Edge and click **⬇ Install app** (top right), or the install icon at the end of the address bar. It gets its own window and a desktop / Start menu icon.
 
-**Her tablet:** her link needs to be secure (`https://…ts.net`) for Chrome to allow installing. Movie Night sets this up with Tailscale automatically. If Tailscale needs a one-time OK, a note appears on your laptop under **Her link** with an **Open Tailscale** button. Once it's on, click **Copy** and send her the new `https://` link. She opens it in Chrome and taps **⬇ Install app** (or Chrome menu → **Add to Home screen → Install**).
+**Her tablet:** she opens her link in Chrome and taps **⬇ Install app** (or Chrome menu → **Add to Home screen → Install**).
 
 If the laptop is off when she opens the app, she sees a friendly "Movie Night isn't on" page, and it retries by itself.
 
@@ -116,8 +121,8 @@ Use **Google Chrome** on the laptop and on her tablet. Chrome plays the HEVC ver
 
 ## Every movie night
 
-1. You: click the **Movie Night** icon on your desktop (it's usually already running).
-2. Her: tap her bookmark, with Tailscale on.
+1. You: nothing to start. Movie Night starts by itself when you sign in to Windows (keep its minimised window open; it's fine to minimise it). Your laptop just needs to be on and awake.
+2. Her: open the Movie Night app or her link.
 3. Pick a movie, press ▶, and talk on a WhatsApp call.
 
 ## Auto-add folder (easiest)
@@ -192,8 +197,9 @@ Around 1 Mbps or less, it plays the 360p version rather than pausing. 1080p is o
 
 | Problem | Fix |
 |---|---|
-| Her link won't load | Is Tailscale on (connected) on both devices? Is your laptop awake? Click the desktop icon to make sure Movie Night is running. |
-| "Her link: Tailscale is off" | Open Tailscale on the laptop and connect, then refresh the page |
+| Her link won't load | Is your laptop on and awake, with Tailscale connected on the laptop? Click the desktop icon to make sure Movie Night is running. |
+| "Start Tailscale on this laptop to get her link" | Open Tailscale on the laptop and connect, then refresh the page |
+| You have to start Movie Night every time | A note under **Her link** says so if Windows isn't starting it. Click **Start it with Windows**. |
 | It keeps pausing for her | Movies added before version 2.4 have no 360p safety version: delete and re-add them (or let the auto-add folder do it). Check her bubble's Mbps number. Moving closer to the router, or switching the router to 5 GHz Wi-Fi, helps most. |
 | A movie failed to prepare | The error shows in its progress box. Send a screenshot. |
 | Something odd | Movie Night runs in a minimised window called "Movie Night" on your taskbar. Open it to see messages. Closing it stops Movie Night; the desktop icon starts it again. |

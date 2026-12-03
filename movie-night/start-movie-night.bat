@@ -1,7 +1,7 @@
 @echo off
 rem Movie Night. The desktop icon runs this in a minimised window.
 rem Closing this window stops Movie Night.
-title Movie Night - keep this window open (minimise it)
+title Movie Night is on - minimise this window, closing it turns Movie Night off
 cd /d "%~dp0"
 set "PATH=%ProgramFiles%\nodejs;%LOCALAPPDATA%\Microsoft\WinGet\Links;%PATH%"
 where node >nul 2>nul || (echo Node.js is not installed. Run setup.bat first. & pause & exit /b 1)

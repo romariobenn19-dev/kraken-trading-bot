@@ -273,7 +273,24 @@ const PUBLIC_FILES = new Set(['/manifest.webmanifest', '/sw.js', '/offline.html'
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png']);
 
 function isAuthorized(req, url) {
-  return isLocal(req) || safeEqual(url.searchParams.get('key'), config.key) || safeEqual(parseCookies(req.headers.cookie).mn_key, config.key);
+  if (isLocal(req)) return true;
+  const ip = clientIp(req);
+  const bad = badKeys.get(ip);
+  if (bad && bad.n >= 30 && Date.now() - bad.at < 15 * 60000) return false; // too many wrong guesses: wait a while
+  const given = url.searchParams.get('key'), cookie = parseCookies(req.headers.cookie).mn_key;
+  if (safeEqual(given, config.key) || safeEqual(cookie, config.key)) return true;
+  if (given || cookie) {
+    const b = bad && Date.now() - bad.at < 15 * 60000 ? bad : { n: 0 };
+    badKeys.set(ip, { n: b.n + 1, at: Date.now() });
+    if (badKeys.size > 5000) badKeys.clear();
+  }
+  return false;
+}
+// Her link can be opened from anywhere (Tailscale Funnel), so guessing the key is limited per address.
+const badKeys = new Map();
+function clientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || (req.socket && req.socket.remoteAddress) || '?';
 }
 
 /** Stream a file to the viewer, unless they've already gone (a cancelled download is normal). */
@@ -1021,10 +1038,13 @@ function links() {
   };
 }
 
-// ---- Secure https:// link for her (lets her install the app) -------------------
-// Uses Tailscale's own HTTPS ("tailscale serve"): a real certificate for
-// https://<laptop>.<tailnet>.ts.net that only your Tailscale devices can reach.
-const tsHttps = { status: 'checking', url: null, enableUrl: null, detail: '' };
+// ---- Her link: https://<laptop>.<tailnet>.ts.net ---------------------------------
+// 'anywhere' (default): Tailscale Funnel. Her phone or tablet opens it like any website: she
+//   doesn't need Tailscale at all. Only the laptop runs Tailscale. The secret key in the link
+//   is what keeps everyone else out.
+// 'private': Tailscale Serve. Only your own Tailscale devices can open it (she needs Tailscale on).
+const tsHttps = { status: 'checking', url: null, enableUrl: null, detail: '', mode: 'anywhere' };
+const herAccess = () => (config.herAccess === 'private' ? 'private' : 'anywhere');
 
 function findTailscale() {
   const candidates = ['tailscale'];
@@ -1051,7 +1071,7 @@ function runTs(cli, args, timeoutMs = 20000) {
 }
 
 async function setupHttps() {
-  Object.assign(tsHttps, { status: 'checking', url: null, enableUrl: null, detail: '' });
+  Object.assign(tsHttps, { status: 'checking', url: null, enableUrl: null, detail: '', mode: herAccess() });
   const cli = findTailscale();
   if (!cli) { Object.assign(tsHttps, { status: 'no-tailscale', detail: 'Tailscale is not installed on this laptop.' }); return; }
   const st = await runTs(cli, ['status', '--json'], 10000);
@@ -1059,14 +1079,19 @@ async function setupHttps() {
   try { self = JSON.parse(st.out).Self; } catch { /* not running */ }
   if (!self || !self.DNSName) { Object.assign(tsHttps, { status: 'off', detail: 'Tailscale is off on this laptop.' }); return; }
   const host = self.DNSName.replace(/\.$/, '');
-  // Serve https://<host>/ -> this app. Safe to repeat; it just replaces the same setting.
-  const r = await runTs(cli, ['serve', '--bg', String(PORT)], 25000);
+  // https://<host>/ -> this app. Safe to repeat; it just replaces the same setting.
+  let r;
+  if (herAccess() === 'anywhere') r = await runTs(cli, ['funnel', '--bg', String(PORT)], 25000);
+  else {
+    await runTs(cli, ['funnel', '--https=443', 'off'], 15000); // stop opening it to the internet
+    r = await runTs(cli, ['serve', '--bg', String(PORT)], 25000);
+  }
   const link = (r.out.match(/https:\/\/login\.tailscale\.com\/\S+/) || [])[0];
   if (r.code === 0 && !link) {
     Object.assign(tsHttps, { status: 'ok', url: `https://${host}` });
-    console.log(`  Secure link for her:    https://${host}/?key=${encodeURIComponent(config.key)}`);
+    console.log(`  Her link${herAccess() === 'anywhere' ? ' (opens anywhere)' : ''}: https://${host}/?key=${encodeURIComponent(config.key)}`);
   } else if (link) {
-    Object.assign(tsHttps, { status: 'needs-enable', enableUrl: link, detail: 'HTTPS needs switching on once in Tailscale.' });
+    Object.assign(tsHttps, { status: 'needs-enable', enableUrl: link, detail: herAccess() === 'anywhere' ? 'Tailscale needs a one-time OK to let her link open without Tailscale.' : 'HTTPS needs switching on once in Tailscale.' });
   } else {
     Object.assign(tsHttps, { status: 'failed', detail: r.out.trim().split('\n').slice(-2).join(' ').slice(0, 300) });
   }
@@ -1120,6 +1145,8 @@ const tmdb = createTmdb({ LIBRARY, config, listMovies, onUpdated: () => broadcas
 const host = createHost({
   ROOT, LIBRARY, config, saveConfig, links, restart, savePersonal, openPhotosFolder,
   httpsStatus: () => ({ ...tsHttps }), retryHttps: () => setupHttps(),
+  setHerAccess: async (mode) => { config.herAccess = mode === 'private' ? 'private' : 'anywhere'; saveConfig(); await setupHttps(); },
+  autostart: () => autostartStatus(), fixAutostart: () => fixAutostart(),
   tmdb, watching: () => !!room.movieId && !!room.wantPlay, currentMovie: () => room.movieId,
   onMovieReady: (title, id) => {
     features.onNewMovie(title);
@@ -1174,11 +1201,37 @@ server.listen(PORT, '0.0.0.0', () => {
 });
 
 /**
+ * Windows: does Movie Night start by itself when he signs in? (Its shortcut is in the Startup folder,
+ * and Windows hasn't switched it off under Task Manager > Startup apps.)
+ */
+const STARTUP_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder';
+function autostartStatus() {
+  if (process.platform !== 'win32') return { supported: false };
+  const dir = process.env.APPDATA && path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
+  const exists = !!dir && fs.existsSync(path.join(dir, 'Movie Night.lnk'));
+  let disabled = false;
+  try {
+    const r = require('child_process').spawnSync('reg', ['query', STARTUP_KEY, '/v', 'Movie Night.lnk'], { windowsHide: true, encoding: 'utf8', timeout: 5000 });
+    const m = /REG_BINARY\s+([0-9A-F]{2})/i.exec(r.stdout || '');
+    disabled = !!m && parseInt(m[1], 16) % 2 === 1; // 03 = switched off, 02 = on
+  } catch { /* can't tell: assume on */ }
+  return { supported: true, on: exists && !disabled, exists, disabled };
+}
+/** He clicked "Turn on": recreate the startup shortcut and switch it back on in Windows. */
+function fixAutostart() {
+  if (process.platform !== 'win32') return autostartStatus();
+  const cp = require('child_process');
+  cp.spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'setup-shortcuts.ps1')], { cwd: ROOT, windowsHide: true, timeout: 30000 });
+  cp.spawnSync('reg', ['add', STARTUP_KEY, '/v', 'Movie Night.lnk', '/t', 'REG_BINARY', '/d', '020000000000000000000000', '/f'], { windowsHide: true, timeout: 5000 });
+  return autostartStatus();
+}
+
+/**
  * Windows: point the desktop / Start menu / startup shortcuts at start-movie-night.bat
  * (in a minimised window). Earlier versions used a hidden launcher that some PCs block.
  */
 function ensureWindowsShortcuts() {
-  const LAUNCHER = 'bat-minimised-1';
+  const LAUNCHER = 'bat-minimised-2'; // (re)made once per version of this, e.g. if the startup entry went missing
   if (process.platform !== 'win32' || config.launcher === LAUNCHER) return;
   const script = path.join(ROOT, 'setup-shortcuts.ps1');
   if (!fs.existsSync(script)) return;

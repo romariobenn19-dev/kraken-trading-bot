@@ -1007,7 +1007,7 @@ async function api(path, body) {
 async function loadHostInfo() {
   try {
     hostInfo = await api('/api/host/info');
-    $('herLink').textContent = hostInfo.links.her || 'Tailscale is off — start Tailscale on this laptop';
+    $('herLink').textContent = hostInfo.links.her || 'Start Tailscale on this laptop to get her link';
     $('copyLink').disabled = !hostInfo.links.her;
     renderHttpsNote();
     if (hostInfo.watchFolder) { $('watchPath').textContent = hostInfo.watchFolder; $('watchRow').classList.remove('hidden'); }
@@ -1512,26 +1512,52 @@ window.addEventListener('appinstalled', () => {
   toast('Installed! Movie Night now has its own icon 🎀');
 });
 
-/** On the laptop: help switch her link to https:// so she can install the app too. */
+/** On the laptop: how her link works (no Tailscale needed on her side), and whether Movie Night starts by itself. */
 function renderHttpsNote() {
   const el = $('httpsNote');
   const h = hostInfo && hostInfo.https;
-  if (!h || h.status === 'ok' || h.status === 'checking' || !hostInfo.links.her) { el.classList.add('hidden'); return; }
-  el.classList.remove('hidden');
-  if (h.status === 'needs-enable') {
-    el.innerHTML = `<span>🔒 To let her <b>install the app</b>, her link needs to be secure (https). Tailscale needs a one-time OK:</span>
-      <a class="ghost small" href="${h.enableUrl}" target="_blank" rel="noopener">Open Tailscale</a>
-      <button class="ghost small" id="httpsRetry">I've done it — check again</button>`;
-  } else {
-    el.innerHTML = `<span>🔒 Her link isn't secure yet, so she can't install the app. ${escapeHtml(h.detail || '')}</span>
-      <button class="ghost small" id="httpsRetry">Check again</button>`;
+  const a = hostInfo && hostInfo.autostart;
+  const parts = [];
+  if (a && a.supported && !a.on) {
+    parts.push(`<div class="note-line"><span>⚠️ Movie Night isn't set to start by itself${a.disabled ? ' (it\'s switched off in Windows Startup apps)' : ''}, so you'd have to open it each time.</span>
+      <button class="ghost small" id="autoFix">Start it with Windows</button></div>`);
   }
-  $('httpsRetry').onclick = async () => {
+  if (h && h.status === 'needs-enable') {
+    parts.push(`<div class="note-line"><span>🌍 ${h.mode === 'anywhere' ? 'So her link opens on her phone <b>without Tailscale</b>' : 'So her link is secure (https)'}, Tailscale needs a one-time OK. Click it, press the button there, then come back.</span>
+      <a class="ghost small" href="${h.enableUrl}" target="_blank" rel="noopener">Open Tailscale</a>
+      <button class="ghost small" id="httpsRetry">I've done it — check again</button></div>`);
+  } else if (h && h.status === 'ok') {
+    parts.push(h.mode === 'anywhere'
+      ? `<div class="note-line ok"><span>🌍 Her link opens anywhere — <b>she doesn't need Tailscale</b> on her phone. Only send it to her: anyone with the full link could join you.</span>
+        <button class="ghost small" id="herPrivate">Tailscale devices only</button></div>`
+      : `<div class="note-line ok"><span>🔒 Private: only your Tailscale devices can open her link, so she needs Tailscale on.</span>
+        <button class="ghost small" id="herAnywhere">Let her open it without Tailscale</button></div>`);
+  } else if (h && h.status !== 'checking' && hostInfo.links.her !== undefined) {
+    parts.push(`<div class="note-line"><span>🔗 Her link needs Tailscale running on <b>this laptop</b> (not on hers). ${escapeHtml(h.detail || '')}</span>
+      <button class="ghost small" id="httpsRetry">Check again</button></div>`);
+  }
+  el.innerHTML = parts.join('');
+  el.classList.toggle('hidden', !parts.length);
+  const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+  on('httpsRetry', async () => {
     $('httpsRetry').textContent = 'Checking…';
     try { await api('/api/host/https-retry', {}); } catch { /* shown below */ }
     await loadHostInfo();
-    if (hostInfo.https.status === 'ok') toast('Her link is secure now. Copy it and send her the new one!', 7000);
+    if (hostInfo.https.status === 'ok') toast(hostInfo.https.mode === 'anywhere' ? 'Done! Her link now opens on her phone without Tailscale.' : 'Her link is secure now.', 7000);
+  });
+  const setMode = async (mode, btn) => {
+    btn.textContent = 'Switching…'; btn.disabled = true;
+    try { await api('/api/host/her-access', { mode }); } catch (e) { toast(e.message); }
+    await loadHostInfo();
   };
+  on('herPrivate', (e) => { if (confirm('Make her link private? She will need Tailscale switched on to open it.')) setMode('private', e.target); });
+  on('herAnywhere', (e) => setMode('anywhere', e.target));
+  on('autoFix', async () => {
+    $('autoFix').textContent = 'Setting up…';
+    try { await api('/api/host/autostart-fix', {}); } catch (e) { toast(e.message); }
+    await loadHostInfo();
+    toast(hostInfo.autostart && hostInfo.autostart.on ? 'Done: Movie Night now starts by itself when you sign in to Windows.' : "Windows didn't allow it. Open Task Manager → Startup apps and switch Movie Night on.", 8000);
+  });
 }
 
 // ---- Subtitles ------------------------------------------------------------------

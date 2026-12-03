@@ -2,7 +2,8 @@
 $ErrorActionPreference = 'Stop'
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-# 1. Let Tailscale devices (her tablet) reach Movie Night. Nothing else gets in.
+# 1. Let Tailscale devices reach Movie Night directly (used by the private link mode). Her
+#    'opens anywhere' link comes through Tailscale on this laptop and needs no firewall rule.
 if (-not (Get-NetFirewallRule -DisplayName 'Movie Night' -ErrorAction SilentlyContinue)) {
   New-NetFirewallRule -DisplayName 'Movie Night' -Direction Inbound -Protocol TCP -LocalPort 8080 `
     -Action Allow -RemoteAddress 100.64.0.0/10 | Out-Null
