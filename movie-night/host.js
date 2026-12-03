@@ -158,16 +158,22 @@ module.exports = function createHost({ ROOT, LIBRARY, config, saveConfig, sendTo
   setInterval(() => {
     if (watching()) {
       for (const j of runningJobs) if (!canRunNow(j) && j.proc && !j.paused) { j.paused = true; killTree(j.proc); }
-    } else runNext();
+    }
+    runNext(); // (while watching, only what's allowed - e.g. finishing the film on screen)
   }, 5000).unref();
 
   function nextQueued() {
-    const q = jobs.filter((j) => j.status === 'queued');
+    const q = jobs.filter((j) => j.status === 'queued' && canRunNow(j));
     return q.find((j) => j.priority) || q.find((j) => j.phase === 'watch') || q[0];
   }
 
-  /** Background work (backups, top-ups) waits while you're watching: the laptop's full attention goes to the film. */
-  const canRunNow = (job) => job.phase === 'watch' || job.priority || !watching();
+  /**
+   * Background work (backups, top-ups) waits while you're watching: the laptop's full attention goes to
+   * the film. Except the film on screen itself, while it's still making the versions you watch (1080p
+   * and the light ones): pausing that left the film stuck on 360p until it ended. Its other backups wait.
+   */
+  const onScreenFirstVersions = (job) => job.movieId === currentMovie() && (!job.progress || !job.progress.step || job.progress.step === 1);
+  const canRunNow = (job) => job.phase === 'watch' || job.priority || !watching() || onScreenFirstVersions(job);
   function runNext() {
     for (;;) {
       const job = nextQueued();
