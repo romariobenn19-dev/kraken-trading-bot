@@ -513,12 +513,17 @@ async function main() {
   // Step 1: the version you watch + the safety version, side by side, both watchable while
   // they convert. The movie is published once both have ~30 s ready.
   const firstBatch = jobs.slice(0, first.length);
-  // Already watchable (e.g. an older movie just getting its safety version)? Then don't show
-  // anything half-made: the new version joins once it's complete.
   const isDone = (j) => fs.existsSync(path.join(outDir, dirOf(j), '.done'));
+  // Some of them already finished (e.g. a conversion cut off by a restart, now being completed)?
+  // Count those first and list only them, so nobody is sent to a half-made version while it's
+  // being made again; the ones being remade join, watchable as they convert, once ~30 s are ready.
   const alreadyWatchable = firstBatch.some(isDone);
+  if (alreadyWatchable) {
+    for (const j of firstBatch.filter(isDone)) await encode(j, { quiet: true });
+    if (firstBatch.some((j) => !isDone(j))) publish(false);
+  }
   const need = Math.max(1, Math.min(EARLY_SEGMENTS, Math.ceil(duration / SEGMENT_SECONDS) - 1));
-  let early = alreadyWatchable ? null : setInterval(() => {
+  let early = firstBatch.every(isDone) ? null : setInterval(() => {
     const ready = firstBatch.every((j) => {
       const dir = path.join(outDir, dirOf(j));
       return fs.existsSync(path.join(dir, '.done')) || (segsIn(dir) >= need && fs.existsSync(path.join(dir, 'init.mp4')));
@@ -533,7 +538,7 @@ async function main() {
     }
   }, 2000);
   try {
-    await Promise.all(firstBatch.map((j, i) => encode(j, { growing: !alreadyWatchable, quiet: i > 0 })));
+    await Promise.all(firstBatch.filter((j) => !alreadyWatchable || !isDone(j)).map((j, i) => encode(j, { growing: true, quiet: i > 0 })));
   } finally { if (early) clearInterval(early); }
   step.n = firstBatch.length;
   publish(firstBatch.length === jobs.length);
