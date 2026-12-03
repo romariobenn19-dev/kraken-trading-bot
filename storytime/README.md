@@ -11,7 +11,8 @@ your laptop is off.
 - **Music & effects:** on any published story, tap **✨ Music & effects**, play it back, and at the right
   moments tap 🎵 *Music from here* (moods made live: sleepy, romantic, cosy, magical, mystery, adventure,
   or your own songs), 🎭 *Voice effect from here* (giant, fairy, big hall, dreamy echo, phone/radio, close
-  whisper) or 💥 *Sound here* (thunder, rain, wind, waves, heartbeat, knock, chimes, footsteps, birds).
+  whisper, mountain echo, underwater, robot, ghostly; each has its own strength slider) or 💥 *Sound here* (thunder, rain, wind, waves, heartbeat, knock, chimes, footsteps, birds).
+  The *Your voice* slider makes your whole voice softer and warmer, or crisper and sharper.
   **Save for her** and she hears it all in time with your voice. Real songs: put music files in the
   **Music** folder inside your Story Time folder in Google Drive.
 
