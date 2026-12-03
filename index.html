@@ -189,6 +189,11 @@
         </div>
         <button id="endVoice" class="primary end-voice hidden">⏹ End the voice effect here</button>
       </div>
+      <div class="card tone-card">
+        <b>🎚️ Your voice</b> <span class="muted small">(the whole story)</span>
+        <div class="tone-row"><span>🌙 Softer</span><input id="edTone" type="range" min="-100" max="100" step="5" value="0" aria-label="Voice tone: softer to crisper"><span>Crisper ✨</span></div>
+        <div class="tone-foot"><span id="edToneVal" class="muted small">As recorded</span><button id="edToneReset" class="ghost small-btn">Reset</button></div>
+      </div>
       <div class="card">
         <b>In this story</b> <span class="muted small">(tap a time to hear it)</span>
         <div id="edCues" class="cue-list"></div>
