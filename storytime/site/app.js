@@ -1099,6 +1099,27 @@ function start() {
 }
 window.addEventListener('online', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('library') && !$('library').classList.contains('hidden')) refresh(true); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// ---- Updates: check whenever the app is opened or brought back, and switch to the new version -------
+const APP_VERSION = 23; // keep in step with CACHE in sw.js
+$('appVer').textContent = `Story Time · version ${APP_VERSION}`;
+const busyNow = () => (rec && rec.state !== 'inactive') || (audio && !audio.paused) || !edEl.paused || !$('editor').classList.contains('hidden');
+$('updGo').onclick = () => location.reload();
+if ('serviceWorker' in navigator) {
+  let reg = null, had = !!navigator.serviceWorker.controller;
+  const check = () => (reg ? reg.update().catch(() => {}) : Promise.resolve());
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => { reg = r; check(); }).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  setInterval(check, 30 * 60 * 1000);
+  // The new version has taken over: refresh now if nothing's going on, otherwise offer it.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) { had = true; return; } // first time the app is installed: nothing to refresh
+    if (busyNow()) $('updBar').classList.remove('hidden'); else location.reload();
+  });
+  $('checkUpd').onclick = async () => {
+    toast('Checking…');
+    await check();
+    setTimeout(() => { if (!reg || (!reg.installing && !reg.waiting)) toast(`You have the latest version (${APP_VERSION}) ✓`); }, 1500);
+  };
+} else $('checkUpd').classList.add('hidden');
 start();
 window.__st = { cfg, refresh, stories: () => stories, amb, sleep };
