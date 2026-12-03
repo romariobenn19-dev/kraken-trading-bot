@@ -88,7 +88,17 @@
       this.voiceOut = ctx.createGain(); this.voiceOut.connect(this.master);
       this.paths = {};
       const path = (name, build) => { const g = ctx.createGain(); g.gain.value = name === 'none' ? 1 : 0; const out = build(); this.src.connect(out.in); out.out.connect(g); g.connect(this.voiceOut); this.paths[name] = g; };
-      path('none', () => { const g = ctx.createGain(); return { in: g, out: g }; });
+      // His natural voice, polished: no rumble, a touch of clarity and air, gently levelled.
+      path('none', () => {
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 75; hp.Q.value = 0.7;
+        const mud = ctx.createBiquadFilter(); mud.type = 'peaking'; mud.frequency.value = 300; mud.Q.value = 1; mud.gain.value = -1.5;
+        const pres = ctx.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3500; pres.Q.value = 0.9; pres.gain.value = 2.5;
+        const air = ctx.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 9500; air.gain.value = 2;
+        const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -22; comp.knee.value = 8; comp.ratio.value = 2.5; comp.attack.value = 0.006; comp.release.value = 0.22;
+        const make = ctx.createGain(); make.gain.value = 1.25;
+        hp.connect(mud).connect(pres).connect(air).connect(comp).connect(make);
+        return { in: hp, out: make };
+      });
       const reverb = (sec, dec, wet) => { const inp = ctx.createGain(), out = ctx.createGain(), cv = ctx.createConvolver(), w = ctx.createGain(); cv.buffer = impulse(ctx, sec, dec); w.gain.value = wet; inp.connect(out); inp.connect(cv).connect(w).connect(out); return { in: inp, out }; };
       const pitch = (ratio, after) => {
         const inp = ctx.createGain();

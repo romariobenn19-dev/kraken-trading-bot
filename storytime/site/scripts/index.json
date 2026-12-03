@@ -1,4 +1,17 @@
 [
-  { "file": "light-across-the-water.txt", "title": "The Light Across the Water", "about": "Cosy and romantic · about 6 minutes" },
-  { "file": "night-train.txt", "title": "The Night Train to Snowfall", "about": "Slow and sleepy · about 7 minutes" }
+  {
+    "file": "good-morning.txt",
+    "title": "Good Morning",
+    "about": "Soft and warm, to wake up to · about 5 minutes"
+  },
+  {
+    "file": "light-across-the-water.txt",
+    "title": "The Light Across the Water",
+    "about": "Cosy and romantic · about 6 minutes"
+  },
+  {
+    "file": "night-train.txt",
+    "title": "The Night Train to Snowfall",
+    "about": "Slow and sleepy · about 7 minutes"
+  }
 ]

@@ -464,6 +464,8 @@ async function askMic() {
   } catch { micFailed = true; /* blocked: the card shows how to unblock it */ }
   checkMic();
 }
+$('noiseOn').checked = store.get('st_noise') === '1';
+$('noiseOn').onchange = () => store.set('st_noise', $('noiseOn').checked ? '1' : '0');
 $('micAllow').onclick = askMic;
 $('micRetry').onclick = askMic;
 try { navigator.permissions.query({ name: 'microphone' }).then((p) => { p.onchange = checkMic; }); } catch { /* older browser */ }
@@ -651,10 +653,13 @@ const recType = () => ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=
 const elapsed = () => (rec && rec.state === 'paused' ? pausedAt : Date.now()) - recStart - recPaused;
 $('recBtn').onclick = async () => {
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
+  // Studio quality: no phone-call processing (auto volume and echo removal squash a voice); noise
+  // reduction only if he switches it on for a noisy room.
+  const clean = $('noiseOn').checked;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: clean, autoGainControl: false, channelCount: 1, sampleRate: 48000, sampleSize: 16 } }); }
   catch { micFailed = true; checkMic(); $('micCard').classList.remove('hidden'); $('micCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('The microphone is blocked - see the steps above.', 5000); return; }
   const type = recType();
-  rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 64000 });
+  rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 128000 });
   chunks = []; recPaused = 0; recStart = Date.now();
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
