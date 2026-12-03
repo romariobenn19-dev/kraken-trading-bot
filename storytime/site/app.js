@@ -779,7 +779,7 @@ async function finalRecording() {
     });
     const limit = Math.max(120000, (recDur || 60) * 1500);
     const r = await Promise.race([work, new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), limit))]);
-    msg.textContent = `✨ Enhanced in ${Math.max(1, Math.round((Date.now() - t0) / 1000))} s: noise removed, studio EQ, podcast loudness.`;
+    msg.textContent = `✨ Enhanced in ${Math.max(1, Math.round((Date.now() - t0) / 1000))} s: gentle noise removal, warm EQ, softer "s" sounds, podcast loudness.`;
     enhancedCache = { src: recBlob, blob: r.blob, enhanced: true };
     saveDraft(true); // so opening the draft later doesn't need enhancing again
     return enhancedCache;

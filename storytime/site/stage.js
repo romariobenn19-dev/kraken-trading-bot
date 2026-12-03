@@ -88,13 +88,14 @@
       this.voiceOut = ctx.createGain(); this.voiceOut.connect(this.master);
       this.paths = {};
       const path = (name, build) => { const g = ctx.createGain(); g.gain.value = name === 'none' ? 1 : 0; const out = build(); this.src.connect(out.in); out.out.connect(g); g.connect(this.voiceOut); this.paths[name] = g; };
-      // His natural voice, polished: no rumble, a touch of clarity and air, gently levelled.
+      // His natural voice, polished warm: no rumble, close-mic fullness, harshness softened, a silky top,
+      // slow-attack levelling (so consonants and breaths aren't snapped forward).
       path('none', () => {
-        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 75; hp.Q.value = 0.7;
-        const mud = ctx.createBiquadFilter(); mud.type = 'peaking'; mud.frequency.value = 300; mud.Q.value = 1; mud.gain.value = -1.5;
-        const pres = ctx.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3500; pres.Q.value = 0.9; pres.gain.value = 2.5;
-        const air = ctx.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 9500; air.gain.value = 2;
-        const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -22; comp.knee.value = 8; comp.ratio.value = 2.5; comp.attack.value = 0.006; comp.release.value = 0.22;
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 70; hp.Q.value = 0.7;
+        const mud = ctx.createBiquadFilter(); mud.type = 'peaking'; mud.frequency.value = 140; mud.Q.value = 0.6; mud.gain.value = 2;
+        const pres = ctx.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 4000; pres.Q.value = 0.9; pres.gain.value = -2.5;
+        const air = ctx.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 10000; air.gain.value = -2.5;
+        const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -22; comp.knee.value = 10; comp.ratio.value = 2.5; comp.attack.value = 0.025; comp.release.value = 0.12;
         const make = ctx.createGain(); make.gain.value = 1.25;
         hp.connect(mud).connect(pres).connect(air).connect(comp).connect(make);
         return { in: hp, out: make };

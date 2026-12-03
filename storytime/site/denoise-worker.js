@@ -12,7 +12,7 @@ self.onmessage = async (e) => {
       if ((i / N) % 1000 === 0) self.postMessage({ progress: i / x.length });
     }
     st.destroy();
-    out.copyWithin(0, N); out.fill(0, out.length - N); // RNNoise delays by one frame
+    out.copyWithin(0, 2 * N); out.fill(0, out.length - 2 * N); // RNNoise delays by two frames (frame + look-ahead)
     self.postMessage({ done: true, out: out.subarray(warm) }, [out.buffer]);
   } catch (err) { self.postMessage({ error: String(err && err.message || err) }); }
 };
