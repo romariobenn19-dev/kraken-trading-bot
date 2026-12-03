@@ -12,7 +12,7 @@ your laptop is off.
   moments tap 🎵 *Music from here* (moods made live: sleepy, romantic, cosy, magical, mystery, adventure,
   or your own songs), 🎭 *Voice effect from here* (giant, fairy, big hall, dreamy echo, phone/radio, close
   whisper, velvet, pillow talk, dreamy glow, floating haze, mountain echo, underwater, robot, ghostly; each has its own strength slider) or 💥 *Sound here* (thunder, rain, wind, waves, heartbeat, knock, chimes, footsteps, birds).
-  The *Your voice* slider makes your whole voice softer and warmer, or crisper and sharper.
+  The *Your voice* slider makes your whole voice softer and warmer, or crisper and sharper. The *Music volume* slider sets how loud the background music is for that story.
   **Save for her** and she hears it all in time with your voice. Real songs: put music files in the
   **Music** folder inside your Story Time folder in Google Drive.
 

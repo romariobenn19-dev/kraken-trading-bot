@@ -7,6 +7,7 @@
  * Moods:   sleepy romantic cosy magical mystery adventure lullaby off, or 'track:<id>' (a real music file)
  * Voice:   giant fairy hall dream phone whisper echo underwater robot ghost velvet pillow glow haze
  *          (a voice cue may carry amt 0-1: how strongly the effect is mixed in; default 1)
+ * Mix:     { type: 'mix', t: 0, music } - the story's music level, 0-2 (1 = normal), times her own music slider
  * Tone:    { type: 'tone', t: 0, v } - his whole voice, v from -1 (softer, warmer) to +1 (crisper, sharper)
  * Sounds:  thunder rain wind waves heartbeat knock chimes footsteps birds
  */
@@ -195,12 +196,19 @@
     this.polish = polish !== false;
     this.voiceNow = undefined;
     this.cues = (cues || []).slice().sort((a, b) => a.t - b.t); this.lastT = this.el.currentTime || 0;
-    const tone = this.cues.find((c) => c.type === 'tone');
+    const tone = this.cues.find((c) => c.type === 'tone'), mix = this.cues.find((c) => c.type === 'mix');
+    this.musicMix = mix ? Math.max(0, Math.min(2, Number(mix.music))) : 1;
     this.setTone(tone ? tone.v : 0);
     this.musicNow = undefined; // re-check the music for the new story
     this.apply(true);
     if (!this.el.paused && this.ctx) this.start();
   }
+    /** The music level: hers (her slider) times the story's own (set by him in the editor). */
+    musicGain() { return this.musicLevel * (this.musicMix == null ? 1 : this.musicMix); }
+    setMusicMix(v) {
+      this.musicMix = Math.max(0, Math.min(2, Number(v)));
+      if (this.musicBus && this.music) this.musicBus.gain.setTargetAtTime(this.musicGain(), this.ctx.currentTime, 0.1);
+    }
     setMusicVolume(v) { this.musicLevel = v; try { localStorage.setItem('st_musicvol', String(Math.round(v * 100))); } catch { /* ignore */ } }
     async start() {
       await this.ready;
@@ -238,7 +246,7 @@
       if (this.music) {
         this.duck.getFloatTimeDomainData(this.duckData);
         let rms = 0; for (const v of this.duckData) rms += v * v; rms = Math.sqrt(rms / this.duckData.length);
-        const target = this.musicLevel * (rms > 0.02 ? 0.55 : 1);
+        const target = this.musicGain() * (rms > 0.02 ? 0.55 : 1);
         this.musicBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
       }
     }
@@ -256,7 +264,7 @@
       if (this.music) { const old = this.music; old.stop(now + 3); }
       this.music = null; this.musicNow = mood;
       if (!mood) return;
-      this.musicBus.gain.setTargetAtTime(this.musicLevel, now, 0.8);
+      this.musicBus.gain.setTargetAtTime(this.musicGain(), now, 0.8);
       const m = MOODS[mood] || MOODS.cosy;
       this.music = String(mood).startsWith('track:') ? this.track(mood.slice(6)) : m.box ? this.musicBox(m) : this.synth(m);
     }

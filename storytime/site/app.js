@@ -510,7 +510,7 @@ async function loadPublished() {
       const row = document.createElement('div'); row.className = 'pub';
       const t = document.createElement('span'); t.textContent = s.title;
       const h = document.createElement('span'); h.className = 'h'; h.textContent = s.heart ? `💗 ${new Date(s.heart).toLocaleDateString()}` : '';
-      const fx = document.createElement('button'); fx.className = 'ghost fx'; const nCues = (s.cues || []).filter((c) => c.type !== 'tone').length;
+      const fx = document.createElement('button'); fx.className = 'ghost fx'; const nCues = (s.cues || []).filter((c) => c.type !== 'tone' && c.type !== 'mix').length;
       fx.textContent = nCues ? `✨ Edit (${nCues})` : '✨ Music & effects';
       fx.onclick = () => openEditor(s, j.music || []);
       const del = document.createElement('button'); del.className = 'ghost'; del.textContent = 'Remove';
@@ -871,6 +871,8 @@ async function openEditor(s, music) {
     edEl.onloadedmetadata = () => edDraw();
     const tone = edCues.find((c) => c.type === 'tone');
     $('edTone').value = String(Math.round((tone ? tone.v : 0) * 100)); edToneText();
+    const mix = edCues.find((c) => c.type === 'mix');
+    $('edMusicVol').value = String(Math.round((mix ? mix.music : 1) * 100)); edMusicText();
     edDraw();
   } catch (e) { $('edLoading').textContent = `Couldn't load it (${e.message}).`; }
 }
@@ -880,13 +882,13 @@ function edDraw() {
   $('edHead').style.left = `${(t / d) * 100}%`; $('edDone').style.width = `${(t / d) * 100}%`;
   const marks = $('edMarks'); marks.innerHTML = '';
   for (const c of edCues) {
-    if (c.type === 'tone') continue;
+    if (c.type === 'tone' || c.type === 'mix') continue;
     if (c.type === 'voice') { const sp = document.createElement('div'); sp.className = 'span-voice'; sp.style.left = `${(c.t / d) * 100}%`; sp.style.width = `${(((c.end || c.t + 20) - c.t) / d) * 100}%`; marks.append(sp); }
     const m = document.createElement('div'); m.className = `mark ${c.type}`; m.style.left = `${(c.t / d) * 100}%`;
     m.textContent = cueLabel(c).split(' ')[0]; marks.append(m);
   }
   const list = $('edCues'); list.innerHTML = '';
-  const shown = edCues.filter((c) => c.type !== 'tone');
+  const shown = edCues.filter((c) => c.type !== 'tone' && c.type !== 'mix');
   if (!shown.length) list.innerHTML = '<p class="muted small">Nothing yet - play it back and tap a button above at the right moment.</p>';
   for (const c of shown.slice().sort((a, b) => a.t - b.t)) {
     const row = document.createElement('div'); row.className = 'cue';
@@ -924,6 +926,20 @@ $('edTone').oninput = () => {
 };
 $('edTone').onchange = () => { if (edEl.paused) edEl.play().catch(() => {}); };
 $('edToneReset').onclick = () => { $('edTone').value = '0'; $('edTone').oninput(); };
+// The background music level for the whole story (kept as a 'mix' cue; 100% = as it comes).
+function edMusicText() {
+  const v = Number($('edMusicVol').value);
+  $('edMusicVal').textContent = v === 0 ? 'No music' : v === 100 ? 'Normal' : `${v}%`;
+}
+$('edMusicVol').oninput = () => {
+  const v = Number($('edMusicVol').value) / 100;
+  edCues = edCues.filter((c) => c.type !== 'mix');
+  if (v !== 1) edCues.push({ type: 'mix', t: 0, music: v });
+  if (edStage) { edStage.cues = edStage.cues.filter((c) => c.type !== 'mix').concat(v !== 1 ? [{ type: 'mix', t: 0, music: v }] : []); edStage.setMusicMix(v); }
+  edMusicText();
+};
+$('edMusicVol').onchange = () => { if (edEl.paused) edEl.play().catch(() => {}); };
+$('edMusicReset').onclick = () => { $('edMusicVol').value = '100'; $('edMusicVol').oninput(); };
 function edChanged() { edStage.setCues(edCues, edStory.polish !== false); edDraw(); }
 // Before / after: swap between the enhanced and the original recording at the same moment.
 $('edAB').onclick = () => {
