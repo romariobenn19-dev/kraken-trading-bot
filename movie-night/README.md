@@ -57,7 +57,8 @@ If Windows says *"Windows protected your PC"*, click **More info**, then **Run a
 **While watching:**
 - **💋 Three kisses before every movie:** when you press play, both screens say "Don't forget our three kisses". Tap **Blow a kiss** three times: each kiss flies onto the other person's screen and your three lips fill up. When you've both sent three, "💞 Enjoy the movie!" and it starts together. (**Start the movie ▶** skips it, e.g. if one of you isn't there. Pausing and resuming doesn't ask again, and neither does the next episode playing on its own.)
 - 💬 live chat that pops up on both screens
-- 🤗 hold to cuddle: when you both hold it at the same time, hearts fill the screen
+- 🤗 hold to cuddle: the other person sees a bubble asking for a cuddle back. When you both hold it, a living room scene opens (seen from behind the sofa: the two of you and the pup in Santa hats, his tail wagging) and the movie slides onto the TV in front of you. It goes back to full screen a few seconds after you let go
+- 🎄 In December the reaction faces wear Santa hats, and kisses (the three before the movie and 💋 in ✨) become the two of you kissing under the mistletoe
 - 💌 love notes: leave a note at a moment in a movie; it pops up for the other person when they reach it
 - 📸 snapshot: saves the current frame to your diary (and the "Our moments" strip)
 

@@ -415,6 +415,7 @@ function closeMovie() {
   meta = null;
   releaseWakeLock();
   if (typeof afterCloseMovie === 'function') afterCloseMovie();
+  if (typeof closeCuddleRoom === 'function') { closeCuddleRoom(true); cuddleAsk(null); }
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   showScreen('library');
   refreshMovies();
@@ -849,6 +850,7 @@ const FALLBACK_REACTS = { love: '😍', laugh: '😂', cry: '😭', shock: '😮
 for (const key of (Art.fallback ? Object.keys(FALLBACK_REACTS) : Art.REACTIONS)) {
   const b = document.createElement('button');
   b.className = 'react';
+  b.dataset.key = key;
   b.title = REACT_LABELS[key] || key;
   b.setAttribute('aria-label', b.title);
   if (Art.fallback) { b.textContent = FALLBACK_REACTS[key]; b.style.fontSize = '24px'; } else b.innerHTML = Art.reaction(key);
@@ -885,7 +887,7 @@ function showChrome() {
   $('chrome').classList.remove('off');
   clearTimeout(hideTimer);
   hideTimer = setTimeout(() => {
-    if (state && !state.paused && !seeking && $('funMenu').classList.contains('hidden')) $('chrome').classList.add('off');
+    if (state && !state.paused && !seeking && $('funMenu').classList.contains('hidden') && !$('cuddleBtn').classList.contains('holding') && !$('stage').classList.contains('cuddle-asking')) $('chrome').classList.add('off');
   }, 3500);
 }
 $('stage').addEventListener('pointerdown', (e) => {

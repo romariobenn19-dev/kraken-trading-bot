@@ -72,32 +72,134 @@ function showChat(m) {
 }
 
 // ---- Hold to cuddle ----------------------------------------------------------------------------
+// Press and hold 🤗. If the other one is holding too, the cuddle scene opens: our white Christmas
+// living room from behind the sofa, and the movie slides into the TV in front of us.
 let holdingNow = false;
-const startHold = (e) => { e.preventDefault(); if (holdingNow) return; holdingNow = true; $('cuddleBtn').classList.add('holding'); send({ t: 'hold', on: true }); };
+const startHold = (e) => {
+  e.preventDefault();
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* fine */ }
+  if (holdingNow) return;
+  holdingNow = true; $('cuddleBtn').classList.add('holding'); showChrome(); send({ t: 'hold', on: true });
+};
 const endHold = () => { if (!holdingNow) return; holdingNow = false; $('cuddleBtn').classList.remove('holding'); send({ t: 'hold', on: false }); };
 $('cuddleBtn').addEventListener('pointerdown', startHold);
-for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('cuddleBtn').addEventListener(ev, endHold);
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('cuddleBtn').addEventListener(ev, endHold);
 $('cuddleBtn').addEventListener('contextmenu', (e) => e.preventDefault());
 let heartTimer = null;
-let cuddleHintAt = 0;
+let cuddleState = { holders: [], on: false };
 function onCuddle(m) {
   const me = myName();
   const others = m.holders.filter((n) => n !== me);
-  $('cuddleBtn').classList.toggle('invite', others.length > 0 && !m.holders.includes(me));
+  const mine = m.holders.includes(me);
+  const was = cuddleState;
+  cuddleState = m;
+  $('cuddleBtn').classList.toggle('invite', others.length > 0 && !mine);
   if (m.on) {
-    if (!heartTimer) heartTimer = setInterval(spawnHeart, 140);
-  } else {
-    clearInterval(heartTimer); heartTimer = null;
-    if (others.length && !m.holders.includes(me) && Date.now() - cuddleHintAt > 8000) {
-      cuddleHintAt = Date.now();
-      toast(`🤗 ${petName(others[0])} wants a cuddle. Hold 🤗 too!`);
-    }
+    cuddleAsk(null);
+    if (!heartTimer) { heartTimer = setInterval(spawnHeart, 260); for (let i = 0; i < 14; i++) setTimeout(spawnHeart, i * 40); }
+    if (!was.on && navigator.vibrate) { try { navigator.vibrate([40, 60, 40]); } catch { /* not allowed */ } }
+    openCuddleRoom(m.holders);
+    return;
   }
+  clearInterval(heartTimer); heartTimer = null;
+  closeCuddleRoom();
+  if (others.length && !mine) {
+    cuddleAsk('ask', others[0]);
+    if (!was.holders.some((n) => n !== me) && navigator.vibrate) { try { navigator.vibrate([80, 80, 80]); } catch { /* not allowed */ } }
+  } else if (mine) {
+    const them = (peers || []).map((p) => p.name).find((n) => n !== me);
+    cuddleAsk('wait', them);
+  } else cuddleAsk(null);
 }
+/** The speech bubble over the 🤗 button: "X wants a cuddle" or "Waiting for X…". */
+function cuddleAsk(kind, name) {
+  let el = $('cuddleAsk');
+  if (!kind) { if (el) el.remove(); $('stage').classList.remove('cuddle-asking'); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'cuddleAsk'; el.setAttribute('role', 'status'); $('stage').appendChild(el); }
+  const who = name ? petName(name) : '';
+  const xmas = document.body.dataset.season === 'christmas';
+  el.className = `cuddle-ask ${kind}`;
+  el.innerHTML = kind === 'ask'
+    ? `<span class="avatar">${Art.head(avatarFor({ name }))}</span><div><b>${escapeHtml(who || 'Someone')} wants a cuddle${xmas ? ' 🎄' : ''}</b><small>Press and hold 🤗 to cuddle up together</small></div>`
+    : `<span class="cuddle-ring">🤗</span><div><b>Holding out your arms…</b><small>${who ? `Waiting for ${escapeHtml(who)} to hold 🤗 too` : 'Waiting for a cuddle back'}</small></div>`;
+  $('stage').classList.add('cuddle-asking');
+  showChrome();
+  // point the bubble at the button
+  requestAnimationFrame(() => {
+    const b = $('cuddleBtn').getBoundingClientRect(), st = $('stage').getBoundingClientRect(), w = el.offsetWidth;
+    if (!b.width) return;
+    const cx = b.left - st.left + b.width / 2;
+    const left = Math.max(12, Math.min(st.width - w - 12, cx - w / 2));
+    el.style.left = `${left}px`; el.style.right = 'auto';
+    el.style.bottom = `${st.bottom - b.top + 14}px`;
+    el.style.setProperty('--tip', `${cx - left}px`);
+  });
+}
+
+// ---- The cuddle scene ----
+let roomOpenedAt = 0, roomCloseTimer = null;
+function openCuddleRoom(holders) {
+  clearTimeout(roomCloseTimer);
+  if (!meta || $('player').classList.contains('hidden') || !Art.cuddleRoom) return;
+  let room = $('cuddleRoom');
+  if (!room) {
+    room = document.createElement('div');
+    room.id = 'cuddleRoom';
+    room.className = 'cuddle-room';
+    room.setAttribute('aria-hidden', 'true');
+    room.innerHTML = `${Art.cuddleRoom()}<div class="cu-caption"></div>`;
+    $('stage').insertBefore(room, $('subsLayer').nextSibling);
+  }
+  const names = holders.map((n) => (n === myName() ? 'you' : petName(n)));
+  room.querySelector('.cu-caption').textContent = `🤍 Cuddled up: ${names.join(' & ')}${document.body.dataset.season === 'christmas' ? ' 🎄' : ''}`;
+  if (room.classList.contains('on')) return;
+  roomOpenedAt = Date.now();
+  room.style.display = '';
+  void room.offsetWidth;
+  room.classList.add('on');
+  $('stage').classList.add('cuddle-on');
+  video.classList.add('cuddle-tv');
+  fitTv();
+}
+/** Slide the movie into the TV: the picture (not the letterboxing) lands exactly on the screen. */
+function fitTv() {
+  const room = $('cuddleRoom');
+  if (!room || !room.classList.contains('on')) return;
+  const svg = room.querySelector('svg');
+  const wide = innerWidth / Math.max(1, innerHeight) >= 1.2;
+  svg.setAttribute('preserveAspectRatio', wide ? 'xMidYMid slice' : 'xMidYMid meet');
+  svg.setAttribute('viewBox', wide ? '0 0 1600 900' : '330 40 940 860'); // a phone held upright: closer in on the TV and us
+  const r = room.querySelector('#cuTv').getBoundingClientRect(), st = $('stage').getBoundingClientRect();
+  const vw = video.videoWidth || 16, vh = video.videoHeight || 9;
+  const k = Math.min(st.width / vw, st.height / vh), pw = vw * k, ph = vh * k;
+  const px = (st.width - pw) / 2, py = (st.height - ph) / 2;
+  const sc = Math.min(r.width / pw, r.height / ph);
+  const cx = r.left - st.left + r.width / 2, cy = r.top - st.top + r.height / 2;
+  video.style.transformOrigin = '0 0';
+  video.style.transform = `translate(${(cx - (px + pw / 2) * sc).toFixed(1)}px, ${(cy - (py + ph / 2) * sc).toFixed(1)}px) scale(${sc.toFixed(4)})`;
+}
+function closeCuddleRoom(now = false) {
+  const room = $('cuddleRoom');
+  if (!room || !room.classList.contains('on')) return;
+  clearTimeout(roomCloseTimer);
+  const wait = now ? 0 : Math.max(0, 6000 - (Date.now() - roomOpenedAt));
+  roomCloseTimer = setTimeout(() => {
+    if (cuddleState.on && !now) return;
+    room.classList.remove('on');
+    $('stage').classList.remove('cuddle-on');
+    video.style.transform = '';
+    setTimeout(() => { if (!room.classList.contains('on')) { video.classList.remove('cuddle-tv'); video.style.transformOrigin = ''; } }, 1300);
+  }, wait);
+}
+addEventListener('resize', fitTv);
+video.addEventListener('loadedmetadata', fitTv);
+
 function spawnHeart() {
   const h = document.createElement('div');
   h.className = 'heart';
-  h.textContent = ['❤️', '💕', '💗', '💖', '🤍'][Math.floor(Math.random() * 5)];
+  const xmas = document.body.dataset.season === 'christmas';
+  const set = xmas ? ['❤️', '💕', '🤍', '💖', '❄️', '✨', '🤍'] : ['❤️', '💕', '💗', '💖', '🤍'];
+  h.textContent = set[Math.floor(Math.random() * set.length)];
   h.style.left = `${Math.random() * 100}%`;
   h.style.fontSize = `${20 + Math.random() * 30}px`;
   h.style.animationDuration = `${3 + Math.random() * 2}s`;

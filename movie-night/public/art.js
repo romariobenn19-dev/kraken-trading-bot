@@ -346,6 +346,8 @@
     kiss: { label: 'Kiss', svg: () => place(him({ face: 'sleepy', body: false }), -16, 22, 0.7) + place(her({ face: 'sleepy', body: false }), 50, 20, 0.7) + heart(60, 24, 13, C.heart, 'class="beat"') },
   };
   function reaction(key) {
+    // Christmas: Santa hats, snowflakes, and a real kiss under the mistletoe (xmas-room.js).
+    if (window.Art.xmasReaction && document.body && document.body.dataset.season === 'christmas') return window.Art.xmasReaction(key);
     const r = REACTIONS[key] || REACTIONS.love;
     return `<svg class="reaction-face" viewBox="0 0 120 112" role="img" aria-label="${r.label}">${r.svg()}</svg>`;
   }

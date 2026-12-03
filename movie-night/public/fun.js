@@ -5,6 +5,9 @@
 'use strict';
 
 const EMOJI = { love: '😍', laugh: '😂', cry: '😭', shock: '😮', kiss: '😘' };
+const EMOJI_PLAIN = { ...EMOJI };
+const EMOJI_XMAS = { love: '💝', laugh: '🎅', cry: '🥹', shock: '🙀', kiss: '💋' };
+const isXmas = () => document.body.dataset.season === 'christmas';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const coupleNames = () => (personalInfo.him && personalInfo.her ? `${personalInfo.him} & ${personalInfo.her}` : 'You two');
 const genresOf = (movieId) => { const mv = movies.find((m) => m.id === movieId); return (mv && mv.tmdb && mv.tmdb.genres) || []; };
@@ -45,6 +48,10 @@ function applySeason() {
   const season = currentSeason();
   document.body.dataset.season = season || '';
   drawXmasScene();
+  Object.assign(EMOJI, season === 'christmas' ? EMOJI_XMAS : EMOJI_PLAIN);
+  if (typeof FALLBACK_REACTS !== 'undefined') Object.assign(FALLBACK_REACTS, EMOJI);
+  if (!Art.fallback) for (const b of document.querySelectorAll('#reacts .react[data-key]')) b.innerHTML = Art.reaction(b.dataset.key);
+  renderFunMenu();
   const b = $('seasonBanner');
   if (season && SEASONS[season]) { b.textContent = SEASONS[season].banner(); b.classList.remove('hidden'); } else b.classList.add('hidden');
   if (season === seasonShown) return;
@@ -168,6 +175,7 @@ video.addEventListener('timeupdate', () => {
   lastCt = ct;
 });
 function showLips(from) {
+  if (isXmas() && Art.kissScene) return showMistletoeKiss(from);
   const el = document.createElement('div');
   el.className = 'lips-mark';
   el.style.left = `${15 + Math.random() * 60}%`;
@@ -179,6 +187,18 @@ function showLips(from) {
   setTimeout(() => el.remove(), 4200);
 }
 
+/** Christmas: the two of us kiss under the mistletoe, right on the screen. */
+function showMistletoeKiss(from) {
+  const el = document.createElement('div');
+  el.className = 'xkiss';
+  el.style.left = `${10 + Math.random() * 50}%`;
+  el.style.top = `${8 + Math.random() * 30}%`;
+  el.innerHTML = `${Art.kissScene({ mini: true })}<small></small>`;
+  el.querySelector('small').textContent = from === myName() ? 'You sent a kiss under the mistletoe' : `A kiss under the mistletoe from ${petName(from)}`;
+  (meta ? $('lipsLayer') : document.body).appendChild(el);
+  setTimeout(() => el.remove(), 4800);
+}
+
 // =================================================================================
 // The ✨ menu in the player
 // =================================================================================
@@ -187,13 +207,19 @@ const FUN_ITEMS = [
   { id: 'doodle', icon: '✏️', label: 'Doodle on this moment', run: () => openDoodle(true) },
   { id: 'bingo', icon: '🎯', label: 'Movie bingo', run: () => toggleBingo() },
   { id: 'predict', icon: '🔮', label: 'Make a prediction', run: () => meta && openPredict(meta.id) },
-  { id: 'kiss', icon: '💋', label: 'Send a kiss', run: () => send({ t: 'react', emoji: 'kiss' }) },
+  { id: 'kiss', icon: '💋', label: 'Send a kiss', xmasIcon: '🌿', xmasLabel: 'Kiss under the mistletoe', run: () => send({ t: 'react', emoji: 'kiss' }) },
   { id: 'quiz', icon: '🎬', label: 'Quote quiz', run: () => meta && startQuiz(meta.id) },
 ];
-$('funMenu').innerHTML = FUN_ITEMS.map((it) => `<button role="menuitem" data-fun="${it.id}"><span>${it.icon}</span>${escapeHtml(it.label)}</button>`).join('');
-for (const b of $('funMenu').querySelectorAll('[data-fun]')) {
-  b.onclick = (e) => { e.stopPropagation(); $('funMenu').classList.add('hidden'); FUN_ITEMS.find((x) => x.id === b.dataset.fun).run(); };
+function renderFunMenu() {
+  $('funMenu').innerHTML = FUN_ITEMS.map((it) => {
+    const x = isXmas() && it.xmasLabel;
+    return `<button role="menuitem" data-fun="${it.id}"><span>${x ? it.xmasIcon : it.icon}</span>${escapeHtml(x ? it.xmasLabel : it.label)}</button>`;
+  }).join('');
+  for (const b of $('funMenu').querySelectorAll('[data-fun]')) {
+    b.onclick = (e) => { e.stopPropagation(); $('funMenu').classList.add('hidden'); FUN_ITEMS.find((x) => x.id === b.dataset.fun).run(); };
+  }
 }
+renderFunMenu();
 $('funBtn').onclick = (e) => { e.stopPropagation(); $('funMenu').classList.toggle('hidden'); showChrome(); };
 document.addEventListener('click', (e) => { if (!$('funMenu').contains(e.target) && e.target !== $('funBtn')) $('funMenu').classList.add('hidden'); });
 
@@ -590,6 +616,8 @@ function onBingo(m) {
 // Three kisses before the movie (our little ritual)
 // =================================================================================
 let kissFinishing = false;
+/** The picture on the kisses card: at Christmas, us kissing under the mistletoe. */
+const kissArt = (still = false) => (isXmas() && Art.kissScene ? Art.kissScene({ still }) : Art.couple('love', []));
 const lipsRow = (n) => [1, 2, 3].map((i) => `<span class="kiss-slot ${i <= n ? 'on' : ''}">${Art.lips()}</span>`).join('');
 function renderKisses() {
   const el = $('kisses');
@@ -603,8 +631,8 @@ function renderKisses() {
   const fresh = el.classList.contains('hidden') || !el.querySelector('.kiss-card');
   if (fresh) {
     el.innerHTML = `<div class="kiss-card">
-      <div class="kiss-art">${Art.couple('love', [])}</div>
-      <h2>Don't forget our three kisses 💋</h2>
+      <div class="kiss-art">${kissArt()}</div>
+      <h2>${isXmas() ? 'Three kisses under the mistletoe 🌿' : "Don't forget our three kisses 💋"}</h2>
       <div class="kiss-people" id="kissPeople"></div>
       <button class="kiss-btn" id="kissBtn"></button>
       <div class="kiss-status muted" id="kissStatus"></div>
@@ -622,7 +650,7 @@ function renderKisses() {
     <b>${escapeHtml(n === myName() ? 'You' : petName(n))}</b><span class="kiss-lips">${lipsRow(k.counts[n] || 0)}</span></div>`).join('');
   const btn = $('kissBtn');
   btn.disabled = mine >= k.need;
-  btn.innerHTML = mine >= k.need ? 'Kisses sent 💕' : `💋 Blow a kiss <small>${mine + 1} of ${k.need}</small>`;
+  btn.innerHTML = mine >= k.need ? 'Kisses sent 💕' : `💋 ${isXmas() ? 'Kiss under the mistletoe' : 'Blow a kiss'} <small>${mine + 1} of ${k.need}</small>`;
   $('kissStatus').textContent = mine < k.need
     ? (others.length ? `Tap three times. Each one lands on ${others.map(petName).join(' & ')}'s screen.` : 'Tap three times. Then the movie starts.')
     : waitingFor.length ? `Waiting for ${waitingFor.map(petName).join(' & ')}'s kisses…` : '';
@@ -634,7 +662,13 @@ function flyKiss(from, n) {
   el.className = `flying-kiss ${mineK ? 'out' : 'in'}`;
   el.style.left = `${mineK ? 50 : 20 + Math.random() * 60}%`;
   el.style.setProperty('--tilt', `${Math.round(Math.random() * 30 - 15)}deg`);
-  el.innerHTML = `${Art.lips()}<small>${mineK ? `Kiss ${n} sent` : `💋 from ${escapeHtml(petName(from))}`}</small>`;
+  el.innerHTML = `${isXmas() && Art.kissScene ? Art.kissScene({ mini: true }) : Art.lips()}<small>${mineK ? `Kiss ${n} sent` : `💋 from ${escapeHtml(petName(from))}`}</small>`;
+  if (isXmas()) {
+    el.classList.add('xmas');
+    // and the two of us on the card kiss again
+    const art = $('kisses').querySelector('.kiss-art');
+    if (art && Art.kissScene) art.innerHTML = kissArt();
+  }
   ($('kisses').classList.contains('hidden') ? $('stage') : $('kisses')).appendChild(el);
   setTimeout(() => el.remove(), 2600);
   if (navigator.vibrate && !mineK) { try { navigator.vibrate(60); } catch { /* not allowed */ } }
@@ -645,7 +679,7 @@ function kissesDone(m) {
   kissFinishing = true;
   const card = el.querySelector('.kiss-card');
   if (card) {
-    card.innerHTML = `<div class="kiss-art">${Art.couple('love', [])}</div>
+    card.innerHTML = `<div class="kiss-art">${kissArt(true)}</div>
       <h2>${m.skippedBy ? `${escapeHtml(m.skippedBy === myName() ? 'You' : petName(m.skippedBy))} started the movie 🍿` : '💞 Enjoy the movie!'}</h2>
       <p class="muted">${m.skippedBy ? 'Kisses still count later 😘' : 'Six kisses sent. Now, popcorn.'}</p>`;
   }

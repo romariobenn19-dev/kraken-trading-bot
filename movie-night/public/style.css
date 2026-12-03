@@ -1062,3 +1062,62 @@ body:has(#player:not(.hidden)) .season-room { display: none; }
 .xw-l2 { animation-duration: 3.3s; animation-delay: -1.6s; }
 @keyframes xw-blink { 0% { opacity: 1; } 45% { opacity: .9; } 100% { opacity: .08; } }
 @media (prefers-reduced-motion: reduce) { .xw-lights { animation: none; opacity: .8; } }
+
+/* ===================== Christmas moments: the mistletoe kiss, hatted reactions, the cuddle room ===================== */
+.xr-svg * { transform-box: view-box; transform-origin: 0 0; }
+.xr-svg .tail { transform-box: fill-box; transform-origin: 0% 100%; }
+.kiss-scene { display: block; width: 100%; height: auto; overflow: visible; }
+.kiss-scene .kx-l { animation: kxL 1.8s cubic-bezier(.3, 1.2, .5, 1) both; }
+.kiss-scene .kx-r { animation: kxR 1.8s cubic-bezier(.3, 1.2, .5, 1) both; }
+@keyframes kxL { 0%, 12% { transform: translate(-26px, 4px); } 55%, 100% { transform: none; } }
+@keyframes kxR { 0%, 12% { transform: translate(26px, 2px); } 55%, 100% { transform: none; } }
+.kiss-scene .kx-heart { transform-box: fill-box; transform-origin: center; animation: kxHeart 1.8s ease-out both; }
+@keyframes kxHeart { 0%, 48% { opacity: 0; transform: scale(.2); } 64% { opacity: 1; transform: scale(1.4); } 100% { opacity: 1; transform: translateY(-8px) scale(1); } }
+.kiss-scene .kx-spark { transform-box: fill-box; transform-origin: center; animation: kxSpark 1.6s ease-out both; }
+@keyframes kxSpark { 0% { opacity: 0; transform: scale(0); } 50% { opacity: 1; transform: scale(1.4) rotate(45deg); } 100% { opacity: 0; transform: scale(.5); } }
+.kiss-scene.still .kx-l, .kiss-scene.still .kx-r, .kiss-scene.still .kx-heart { animation: none; }
+.kiss-scene.still .kx-spark { display: none; }
+.react .kiss-scene .kx-l, .react .kiss-scene .kx-r { animation-duration: 0s; }
+.xkiss { position: absolute; width: min(240px, 55vw); text-align: center; pointer-events: none; animation: kiss 4.8s ease-out forwards; filter: drop-shadow(0 8px 18px rgba(0,0,0,.35)); }
+.xkiss .kiss-scene { border-radius: 50%; background: radial-gradient(circle, rgba(255,250,242,.96) 58%, rgba(255,250,242,0) 71%); }
+.xkiss small { color: #fff; font-weight: 700; text-shadow: 0 1px 4px #000; }
+.flying-kiss.xmas .kiss-scene { border-radius: 50%; background: radial-gradient(circle, rgba(255,250,242,.95) 58%, rgba(255,250,242,0) 71%); }
+.kiss-art .kiss-scene { max-height: 46vh; }
+body[data-season="christmas"] .floater .face { border: 3px solid #e8c36a; background: radial-gradient(circle at 50% 35%, #ffffff, #f4ece0); overflow: hidden; }
+body[data-season="christmas"] .floater::before, body[data-season="christmas"] .floater::after { position: absolute; top: -10px; font-size: 20px; color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.9); }
+body[data-season="christmas"] .floater::before { content: '❄'; left: -8px; }
+body[data-season="christmas"] .floater::after { content: '✨'; right: -8px; font-size: 18px; }
+body[data-season="christmas"] .react-marks span { filter: drop-shadow(0 0 3px rgba(255,255,255,.9)); }
+
+/* hold to cuddle: a clear ask, then the scene */
+.cuddle-btn.invite { animation: cuddleCall 1s ease-in-out infinite; background: #e8c36a !important; }
+@keyframes cuddleCall { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(232, 195, 106, .7); } 50% { transform: scale(1.2); box-shadow: 0 0 0 12px rgba(232, 195, 106, 0); } }
+.cuddle-btn.holding { box-shadow: 0 0 0 4px rgba(255,255,255,.85), 0 0 22px 6px rgba(233, 180, 171, .8); }
+.cuddle-ask { position: absolute; right: 16px; bottom: 110px; z-index: 7; display: flex; gap: 10px; align-items: center; background: var(--panel); color: var(--text);
+  border-radius: 18px; padding: 10px 16px 10px 10px; box-shadow: 0 14px 40px rgba(0,0,0,.5); max-width: min(330px, calc(100% - 24px)); pointer-events: none;
+  animation: askIn .55s cubic-bezier(.2, 1.5, .4, 1); border: 2px solid #e8c36a; }
+.cuddle-ask::after { content: ''; position: absolute; bottom: -10px; left: calc(var(--tip, 50%) - 10px); border: 10px solid transparent; border-top-color: #e8c36a; border-bottom: 0; }
+.cuddle-ask .avatar { width: 48px; height: 48px; flex: none; border-radius: 50%; background: var(--panel-2); overflow: hidden; }
+.cuddle-ask .avatar svg { width: 100%; height: 100%; }
+.cuddle-ask b { display: block; font-size: 15px; }
+.cuddle-ask small { color: var(--muted); }
+.cuddle-ask.ask { animation: askIn .55s cubic-bezier(.2, 1.5, .4, 1), askNudge 1.6s ease-in-out .6s infinite; }
+.cuddle-ring { width: 44px; height: 44px; flex: none; display: grid; place-items: center; font-size: 24px; border-radius: 50%; background: var(--accent-soft); animation: ringPulse 1.2s ease-in-out infinite; }
+@keyframes askIn { from { opacity: 0; transform: translateY(14px) scale(.85); } }
+@keyframes askNudge { 50% { transform: translateY(-5px); } }
+@keyframes ringPulse { 50% { box-shadow: 0 0 0 8px rgba(233, 180, 171, .35); } }
+.cuddle-room { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 1s ease; }
+.cuddle-room.on { opacity: 1; }
+.cuddle-room > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cuddle-room .cu-tail { transform-box: view-box; transform-origin: 1136px 786px; animation: cuWag .42s ease-in-out infinite alternate; }
+@keyframes cuWag { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+.cu-caption { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); background: rgba(255, 250, 242, .94); color: #8e3b4a;
+  font: 700 15px/1.2 Georgia, serif; padding: 8px 16px; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.2); white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+video.cuddle-tv { transition: transform 1.2s cubic-bezier(.4, 0, .2, 1); }
+#stage.cuddle-on .chrome .top, #stage.cuddle-on .chrome .bottom > :not(.row), #stage.cuddle-on .chrome .row > :not(#cuddleBtn) { opacity: 0; pointer-events: none; transition: opacity .6s; }
+#stage.cuddle-on .chrome .bottom { background: none; }
+#stage.cuddle-on .subs-layer { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .kiss-scene .kx-l, .kiss-scene .kx-r, .kiss-scene .kx-heart, .kiss-scene .kx-spark, .cuddle-room .cu-tail, .cuddle-ask.ask { animation: none; }
+  video.cuddle-tv { transition: none; }
+}
