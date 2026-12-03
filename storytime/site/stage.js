@@ -5,7 +5,9 @@
  *   stage.setCues([{ t, type: 'music', mood }, { t, end, type: 'voice', fx }, { t, type: 'sfx', sfx }]);
  *
  * Moods:   sleepy romantic cosy magical mystery adventure lullaby off, or 'track:<id>' (a real music file)
- * Voice:   giant fairy hall dream phone whisper
+ * Voice:   giant fairy hall dream phone whisper echo underwater robot ghost
+ *          (a voice cue may carry amt 0-1: how strongly the effect is mixed in; default 1)
+ * Tone:    { type: 'tone', t: 0, v } - his whole voice, v from -1 (softer, warmer) to +1 (crisper, sharper)
  * Sounds:  thunder rain wind waves heartbeat knock chimes footsteps birds
  */
 'use strict';
@@ -22,6 +24,7 @@
   };
   const VOICE = {
     giant: '🗣️ Giant / deep', fairy: '🧚 Tiny / fairy', hall: '🏰 Big hall / cave', dream: '💭 Dreamy echo', phone: '📞 Phone / old radio', whisper: '🤫 Close whisper',
+    echo: '⛰️ Mountain echo', underwater: '🫧 Underwater', robot: '🤖 Robot', ghost: '👻 Ghostly',
   };
   const SFX = {
     thunder: '⛈️ Thunder', rain: '🌧️ Rain begins', wind: '🌬️ Wind', waves: '🌊 Waves', heartbeat: '💓 Heartbeat', knock: '🚪 Knock knock',
@@ -87,7 +90,18 @@
       this.master = ctx.createGain(); this.master.connect(ctx.destination);
       this.src = ctx.createMediaElementSource(this.el);
       // Voice: a dry path plus one path per effect; only the active one is turned up.
-      this.voiceOut = ctx.createGain(); this.voiceOut.connect(this.master);
+      this.voiceOut = ctx.createGain();
+      // His tone, after every effect: softer/warmer one way, crisper/sharper (a touch of grit) the other.
+      const low = this.toneLow = ctx.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 220;
+      const pres = this.tonePres = ctx.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3200; pres.Q.value = 0.8;
+      const high = this.toneHigh = ctx.createBiquadFilter(); high.type = 'highshelf'; high.frequency.value = 6500;
+      const grit = ctx.createWaveShaper(), gc = new Float32Array(512);
+      for (let i = 0; i < 512; i++) { const x = i / 256 - 1; gc[i] = Math.tanh(x * 4) / Math.tanh(4); }
+      grit.curve = gc; grit.oversample = '2x';
+      const gritHp = ctx.createBiquadFilter(); gritHp.type = 'highpass'; gritHp.frequency.value = 1500;
+      this.toneGrit = ctx.createGain(); this.toneGrit.gain.value = 0;
+      this.voiceOut.connect(low).connect(pres).connect(high).connect(this.master);
+      high.connect(gritHp).connect(grit).connect(this.toneGrit).connect(this.master);
       this.paths = {};
       const path = (name, build) => { const g = ctx.createGain(); g.gain.value = name === 'none' ? 1 : 0; const out = build(); this.src.connect(out.in); out.out.connect(g); g.connect(this.voiceOut); this.paths[name] = g; };
       // His natural voice, polished warm: no rumble, close-mic fullness, harshness softened, a silky top,
@@ -116,6 +130,11 @@
       path('dream', () => { const inp = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(2), fb = ctx.createGain(), lp = ctx.createBiquadFilter(); d.delayTime.value = 0.32; fb.gain.value = 0.48; lp.type = 'lowpass'; lp.frequency.value = 2200; inp.connect(out); inp.connect(d); d.connect(lp).connect(fb).connect(d); fb.connect(out); const r = reverb(2.5, 2.5, 0.5); out.connect(r.in); return { in: inp, out: r.out }; });
       path('phone', () => { const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), ws = ctx.createWaveShaper(), g = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 380; lp.type = 'lowpass'; lp.frequency.value = 3200; const c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 2.5); } ws.curve = c; g.gain.value = 0.9; hp.connect(lp).connect(ws).connect(g); return { in: hp, out: g }; });
       path('whisper', () => { const ls = ctx.createBiquadFilter(), pk = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor(), g = ctx.createGain(); ls.type = 'lowshelf'; ls.frequency.value = 250; ls.gain.value = 5; pk.type = 'peaking'; pk.frequency.value = 5000; pk.gain.value = 3; comp.threshold.value = -30; comp.ratio.value = 4; g.gain.value = 1.15; ls.connect(pk).connect(comp).connect(g); return { in: ls, out: g }; });
+      const lfo = (rate, depth, target) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = rate; g.gain.value = depth; o.connect(g).connect(target); o.start(); };
+      path('echo', () => { const inp = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(2), fb = ctx.createGain(), lp = ctx.createBiquadFilter(), w = ctx.createGain(); d.delayTime.value = 0.45; fb.gain.value = 0.42; lp.type = 'lowpass'; lp.frequency.value = 2800; w.gain.value = 0.7; inp.connect(out); inp.connect(d); d.connect(lp).connect(fb).connect(d); lp.connect(w).connect(out); return { in: inp, out }; });
+      path('underwater', () => { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 5; lfo(0.6, 220, lp.frequency); const g = ctx.createGain(); g.gain.value = 1.6; const r = reverb(1.2, 3, 0.35); lp.connect(g).connect(r.in); return { in: lp, out: r.out }; });
+      path('robot', () => { const inp = ctx.createGain(), rm = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(0.1), fb = ctx.createGain(), bp = ctx.createBiquadFilter(); rm.gain.value = 0; lfo(60, 1, rm.gain); d.delayTime.value = 0.009; fb.gain.value = 0.55; bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.6; inp.connect(rm).connect(bp); bp.connect(out); bp.connect(d).connect(fb).connect(d); fb.connect(out); out.gain.value = 2.8; return { in: inp, out }; });
+      path('ghost', () => pitch(1.12, () => { const hp = ctx.createBiquadFilter(), tr = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 280; tr.gain.value = 0.75; lfo(4.5, 0.25, tr.gain); const r = reverb(4, 1.8, 0.85); hp.connect(tr).connect(r.in); return { in: hp, out: r.out }; }));
       // Music sits under the voice and dips while he speaks.
       this.musicBus = ctx.createGain(); this.musicBus.gain.value = 0; this.musicBus.connect(this.master);
       this.musicLevel = Number(localStorage.getItem('st_musicvol') || 30) / 100;
@@ -126,13 +145,26 @@
       const on = () => this.start(), off = () => this.stop();
       this.el.addEventListener('play', on); this.el.addEventListener('pause', off); this.el.addEventListener('ended', off);
       this.el.addEventListener('seeked', () => { this.lastT = this.el.currentTime; this.apply(true); });
+      this.setTone(this.tone || 0);
       if (!this.el.paused) this.start(); // it may have started playing while this was being set up
+    }
+    /** His overall tone: -1 softer and warmer … 0 as recorded … +1 crisper and sharper. */
+    setTone(v) {
+      this.tone = Math.max(-1, Math.min(1, Number(v) || 0));
+      if (!this.toneHigh) return;
+      const v2 = this.tone, now = this.ctx.currentTime, k = 0.05;
+      this.toneHigh.gain.setTargetAtTime(v2 < 0 ? v2 * 12 : v2 * 7, now, k);
+      this.tonePres.gain.setTargetAtTime(v2 < 0 ? v2 * 6 : v2 * 6, now, k);
+      this.toneLow.gain.setTargetAtTime(v2 < 0 ? -v2 * 3 : -v2 * 2.5, now, k);
+      this.toneGrit.gain.setTargetAtTime(v2 > 0.3 ? (v2 - 0.3) * 0.5 : 0, now, k);
     }
     /** polish: false for recordings already enhanced on the phone (so they aren't treated twice). */
     setCues(cues, polish = true) {
     this.polish = polish !== false;
     this.voiceNow = undefined;
     this.cues = (cues || []).slice().sort((a, b) => a.t - b.t); this.lastT = this.el.currentTime || 0;
+    const tone = this.cues.find((c) => c.type === 'tone');
+    this.setTone(tone ? tone.v : 0);
     this.musicNow = undefined; // re-check the music for the new story
     this.apply(true);
     if (!this.el.paused && this.ctx) this.start();
@@ -150,18 +182,18 @@
     stop() { clearInterval(this.timer); if (this.music) this.fadeMusic(null); }
     /** What should be happening at time t. */
     stateAt(t) {
-      let music = null, voice = 'none';
+      let music = null, voice = 'none', amt = 1;
       for (const c of this.cues) {
         if (c.t > t) break;
         if (c.type === 'music') music = c.mood === 'off' ? null : c.mood;
-        if (c.type === 'voice' && t < (c.end || c.t + 20)) voice = c.fx;
+        if (c.type === 'voice' && t < (c.end || c.t + 20)) { voice = c.fx; amt = c.amt == null ? 1 : c.amt; }
       }
-      return { music, voice };
+      return { music, voice, amt };
     }
     apply(jump) {
       if (!this.paths) return;
       const t = this.el.currentTime || 0, s = this.stateAt(t);
-      if (s.voice !== this.voiceNow) this.setVoice(s.voice, jump ? 0.02 : 0.25);
+      if (s.voice !== this.voiceNow || s.amt !== this.amtNow) this.setVoice(s.voice, jump ? 0.02 : 0.25, s.amt);
       if (!this.el.paused && s.music !== this.musicNow) this.fadeMusic(s.music);
     }
     tick() {
@@ -178,10 +210,12 @@
         this.musicBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
       }
     }
-    setVoice(fx, secs) {
-      const now = this.ctx.currentTime, on = fx === 'none' && this.polish === false ? 'raw' : fx;
-      for (const [name, g] of Object.entries(this.paths)) g.gain.setTargetAtTime(name === on ? 1 : 0, now, secs / 3);
-      this.voiceNow = fx;
+    setVoice(fx, secs, amt = 1) {
+      const now = this.ctx.currentTime, plain = this.polish === false ? 'raw' : 'none', on = fx === 'none' ? plain : fx;
+      // A partial effect is mixed with his plain voice.
+      const a = on === plain ? 1 : Math.max(0, Math.min(1, amt));
+      for (const [name, g] of Object.entries(this.paths)) g.gain.setTargetAtTime(name === on ? a : name === plain ? 1 - a : 0, now, secs / 3);
+      this.voiceNow = fx; this.amtNow = amt;
     }
 
     // ---- Music --------------------------------------------------------------------------------

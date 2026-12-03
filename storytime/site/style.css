@@ -186,3 +186,10 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 .pub.draft { grid-template-columns: 1fr auto auto auto; }
 .pub.draft.open { border-color: var(--accent); }
 @media (max-width: 520px) { .pub.draft { grid-template-columns: 1fr auto auto; } .pub.draft .h { grid-column: 1 / -1; order: 1; } }
+/* Editor: his voice tone and each effect's strength */
+.tone-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-top: 10px; font-size: 14px; }
+.tone-row input, .cue .amt input { width: 100%; accent-color: var(--accent, #f6b8d0); }
+.tone-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+.small-btn { padding: 4px 12px; font-size: 13px; }
+.cue .amt { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto 3.2em; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.cue .amt span { text-align: right; font-variant-numeric: tabular-nums; }

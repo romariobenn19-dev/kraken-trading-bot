@@ -510,7 +510,8 @@ async function loadPublished() {
       const row = document.createElement('div'); row.className = 'pub';
       const t = document.createElement('span'); t.textContent = s.title;
       const h = document.createElement('span'); h.className = 'h'; h.textContent = s.heart ? `💗 ${new Date(s.heart).toLocaleDateString()}` : '';
-      const fx = document.createElement('button'); fx.className = 'ghost fx'; fx.textContent = s.cues && s.cues.length ? `✨ Edit (${s.cues.length})` : '✨ Music & effects';
+      const fx = document.createElement('button'); fx.className = 'ghost fx'; const nCues = (s.cues || []).filter((c) => c.type !== 'tone').length;
+      fx.textContent = nCues ? `✨ Edit (${nCues})` : '✨ Music & effects';
       fx.onclick = () => openEditor(s, j.music || []);
       const del = document.createElement('button'); del.className = 'ghost'; del.textContent = 'Remove';
       del.onclick = async () => {
@@ -868,6 +869,8 @@ async function openEditor(s, music) {
     $('edAB').textContent = '🅰🅱 Hear the original';
     $('edLoading').classList.add('hidden'); $('edMain').classList.remove('hidden');
     edEl.onloadedmetadata = () => edDraw();
+    const tone = edCues.find((c) => c.type === 'tone');
+    $('edTone').value = String(Math.round((tone ? tone.v : 0) * 100)); edToneText();
     edDraw();
   } catch (e) { $('edLoading').textContent = `Couldn't load it (${e.message}).`; }
 }
@@ -877,23 +880,50 @@ function edDraw() {
   $('edHead').style.left = `${(t / d) * 100}%`; $('edDone').style.width = `${(t / d) * 100}%`;
   const marks = $('edMarks'); marks.innerHTML = '';
   for (const c of edCues) {
+    if (c.type === 'tone') continue;
     if (c.type === 'voice') { const sp = document.createElement('div'); sp.className = 'span-voice'; sp.style.left = `${(c.t / d) * 100}%`; sp.style.width = `${(((c.end || c.t + 20) - c.t) / d) * 100}%`; marks.append(sp); }
     const m = document.createElement('div'); m.className = `mark ${c.type}`; m.style.left = `${(c.t / d) * 100}%`;
     m.textContent = cueLabel(c).split(' ')[0]; marks.append(m);
   }
   const list = $('edCues'); list.innerHTML = '';
-  if (!edCues.length) list.innerHTML = '<p class="muted small">Nothing yet - play it back and tap a button above at the right moment.</p>';
-  for (const c of edCues.slice().sort((a, b) => a.t - b.t)) {
+  const shown = edCues.filter((c) => c.type !== 'tone');
+  if (!shown.length) list.innerHTML = '<p class="muted small">Nothing yet - play it back and tap a button above at the right moment.</p>';
+  for (const c of shown.slice().sort((a, b) => a.t - b.t)) {
     const row = document.createElement('div'); row.className = 'cue';
     const tm = document.createElement('button'); tm.className = 'tm'; tm.textContent = c.type === 'voice' ? `${fmt(c.t)}–${fmt(c.end || c.t + 20)}` : fmt(c.t);
     tm.onclick = () => { edEl.currentTime = Math.max(0, c.t - 2); edEl.play().catch(() => {}); };
     const lb = document.createElement('span'); lb.textContent = cueLabel(c);
     const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', 'Remove');
     x.onclick = () => { edCues = edCues.filter((y) => y !== c); if (edOpenVoice === c) edOpenVoice = null; edChanged(); };
-    row.append(tm, lb, x); list.append(row);
+    row.append(tm, lb, x);
+    if (c.type === 'voice') {
+      // How strongly the effect is mixed in: a hint of it … the full effect.
+      const amt = document.createElement('label'); amt.className = 'amt';
+      const r = document.createElement('input'); r.type = 'range'; r.min = '10'; r.max = '100'; r.step = '5';
+      r.value = String(Math.round((c.amt == null ? 1 : c.amt) * 100)); r.setAttribute('aria-label', 'Effect strength');
+      const v = document.createElement('span'); const say = () => { v.textContent = `${r.value}%`; }; say();
+      r.oninput = () => { c.amt = Number(r.value) / 100; say(); edStage.apply(false); };
+      r.onchange = () => { if (edEl.paused || edEl.currentTime < c.t || edEl.currentTime > (c.end || c.t + 20)) { edEl.currentTime = c.t; edEl.play().catch(() => {}); } };
+      amt.append('A hint', r, 'Full', v); row.append(amt);
+    }
+    list.append(row);
   }
   $('endVoice').classList.toggle('hidden', !edOpenVoice);
 }
+// His whole voice: softer and warmer … crisper and sharper (kept as a 'tone' cue at the start).
+function edToneText() {
+  const v = Number($('edTone').value);
+  $('edToneVal').textContent = v === 0 ? 'As recorded' : v < 0 ? `Softer ${-v}%` : `Crisper ${v}%`;
+}
+$('edTone').oninput = () => {
+  const v = Number($('edTone').value) / 100;
+  edCues = edCues.filter((c) => c.type !== 'tone');
+  if (v) edCues.push({ type: 'tone', t: 0, v });
+  if (edStage) { edStage.cues = edStage.cues.filter((c) => c.type !== 'tone').concat(v ? [{ type: 'tone', t: 0, v }] : []); edStage.setTone(v); }
+  edToneText();
+};
+$('edTone').onchange = () => { if (edEl.paused) edEl.play().catch(() => {}); };
+$('edToneReset').onclick = () => { $('edTone').value = '0'; $('edTone').oninput(); };
 function edChanged() { edStage.setCues(edCues, edStory.polish !== false); edDraw(); }
 // Before / after: swap between the enhanced and the original recording at the same moment.
 $('edAB').onclick = () => {
