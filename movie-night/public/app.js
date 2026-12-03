@@ -253,6 +253,10 @@ let movies = [];
 let meta = null;           // the open movie
 let hls = null;
 let qualityLevels = [];    // [{ index, label }]
+let manualQuality = null;  // { movieId, name }: picked by hand, for this film only
+// Once: older versions remembered a hand-picked quality forever (so one 360p pick stuck for every film
+// after), and pauses on the old, slow network would keep Auto careful for a week. Start fresh.
+if (!store.get('mn_q_reset_242')) { store.set('mn_quality', ''); store.set('mn_stalls', '[]'); store.set('mn_q_reset_242', '1'); }
 let stalled = false;
 let clockOffset = 0;       // serverTime - localTime
 let clockSamples = [];
@@ -491,6 +495,7 @@ async function openMovie(id) {
       setupQuality().catch(() => {}).finally(() => beginLoading(hls ? hls.levels.length - 1 : 0, null));
     });
     hls.on(Hls.Events.LEVEL_SWITCHED, () => updateQualityLabel());
+    hls.on(Hls.Events.FRAG_CHANGED, () => updateQualityLabel());
     hls.on(Hls.Events.ERROR, (_e, data) => {
       if (!data.fatal) return;
       // HEVC said yes but doesn't actually play here: use H.264 on this device from now on.
@@ -589,7 +594,8 @@ async function setupQuality() {
   const auto = new Option('Auto', '-1');
   sel.appendChild(auto);
   for (const q of qualityLevels) sel.appendChild(new Option(q.label, String(q.index)));
-  const saved = store.get('mn_quality');
+  // A quality picked by hand lasts for this film only: the next one starts on Auto again.
+  const saved = manualQuality && manualQuality.movieId === (meta && meta.id) ? manualQuality.name : null;
   const savedLevel = qualityLevels.find((q) => q.label.split(' · ')[0] === saved);
   sel.value = savedLevel ? String(savedLevel.index) : '-1';
   if (savedLevel) hls.loadLevel = savedLevel.index;
@@ -647,14 +653,21 @@ function updateQualityLabel() {
   const autoOpt = sel.querySelector('option[value="-1"]');
   if (!autoOpt || !hls) return;
   const cur = hls.levels[hls.currentLevel];
-  autoOpt.textContent = cur ? `Auto (${labelFor(cur).split(' · ')[0]})` : 'Auto';
+  const name = (l) => labelFor(l).split(' · ')[0];
+  const next = hls.levels[hls.nextLoadLevel];
+  let why = '';
+  if (cur && hls.currentLevel < deviceMaxLevel) {
+    if (next && hls.nextLoadLevel > hls.currentLevel) why = ` → ${name(next)} loading`;
+    else { const bw = lowBandwidth(90000); if (bw) why = ` · connection ${(bw / 1e6).toFixed(1)} Mbps`; }
+  }
+  autoOpt.textContent = cur ? `Auto (${name(cur)}${why})` : 'Auto';
 }
 
 $('quality').onchange = (e) => {
   if (!hls) return;
   const i = Number(e.target.value);
   const q = qualityLevels.find((x) => x.index === i);
-  store.set('mn_quality', q ? q.label.split(' · ')[0] : 'auto');
+  manualQuality = q ? { movieId: meta && meta.id, name: q.label.split(' · ')[0] } : null;
   hls.loadLevel = i; // from now on, chunks are fetched in this quality (or chosen automatically)
   if (i >= 0) switchNow(i, q ? q.label.split(' · ')[0] : '');
   updateQualityLabel();
