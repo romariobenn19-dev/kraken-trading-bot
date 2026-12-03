@@ -144,6 +144,7 @@ async function loadCover(s) {
 
 function render() {
   $('studioTop').classList.toggle('hidden', !cfg().pin); // only on his devices (where the PIN was entered)
+  $('readerBtn').parentElement.classList.toggle('hidden', !!(cfg().code && !cfg().pin)); // her app: no studio link (he uses …/#studio)
   const r = names.reader, l = names.listener;
   $('hello').textContent = l ? `Hi ${l} 🌙` : 'Story Time';
   $('sub').textContent = r ? `Stories read to you by ${r}` : 'Stories read to you';
