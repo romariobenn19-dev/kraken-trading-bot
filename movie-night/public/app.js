@@ -653,12 +653,53 @@ function updateQualityLabel() {
 $('quality').onchange = (e) => {
   if (!hls) return;
   const i = Number(e.target.value);
-  // loadLevel switches from the next chunk on, keeping what's already buffered.
-  hls.loadLevel = i;
   const q = qualityLevels.find((x) => x.index === i);
   store.set('mn_quality', q ? q.label.split(' · ')[0] : 'auto');
+  hls.loadLevel = i; // from now on, chunks are fetched in this quality (or chosen automatically)
+  if (i >= 0) switchNow(i, q ? q.label.split(' · ')[0] : '');
   updateQualityLabel();
 };
+/**
+ * A quality picked by hand shows within seconds: what's loaded ahead (up to minutes of it) is swapped
+ * for the new quality, keeping only a short cushion, sized to how long the next chunk takes to arrive
+ * on this connection, so the picture doesn't pause while it changes.
+ */
+let manualSwitchUntil = 0, switchWatch = null;
+function switchNow(i, name) {
+  const sc = hls.streamController;
+  const bw = lowBandwidth(30000) || hls.bandwidthEstimate || 0;
+  const chunk = 4 * levelRate(i); // bits in one 4-second chunk at the new quality
+  const keep = Math.max(5, Math.min(30, bw ? 3 + (2 * chunk) / bw : 12));
+  manualSwitchUntil = Date.now() + 15000;
+  upgradeGraceUntil = Date.now() + 15000; // (a short buffer on purpose: not a stall to the others)
+  if (sc && typeof sc.flushMainBuffer === 'function') {
+    if (typeof sc.abortCurrentFrag === 'function') sc.abortCurrentFrag();
+    const from = stalled || bufferAhead() < keep ? video.currentTime + 0.5 : video.currentTime + keep;
+    sc.flushMainBuffer(from, Number.POSITIVE_INFINITY);
+  } else hls.nextLevel = i;
+  toast(`Switching to ${name}…`);
+  // Say so when it's actually on screen.
+  if (switchWatch) hls.off(Hls.Events.FRAG_CHANGED, switchWatch);
+  switchWatch = (_e, d) => {
+    if (!d || !d.frag || d.frag.level !== i) return;
+    hls.off(Hls.Events.FRAG_CHANGED, switchWatch); switchWatch = null;
+    toast(`Now showing ${name} ✓`);
+  };
+  hls.on(Hls.Events.FRAG_CHANGED, switchWatch);
+}
+/** Mark the qualities this connection can't keep up with right now. */
+function markHeavyQualities() {
+  if (!hls || !qualityLevels.length) return;
+  const bw = lowBandwidth(60000);
+  for (const opt of $('quality').options) {
+    const i = Number(opt.value); if (i < 0) continue;
+    const q = qualityLevels.find((x) => x.index === i); if (!q) continue;
+    const heavy = bw > 0 && levelRate(i) * 1.25 > bw;
+    opt.textContent = q.label + (heavy ? ' · may pause' : '');
+  }
+}
+$('quality').addEventListener('focus', markHeavyQualities);
+$('quality').addEventListener('pointerdown', markHeavyQualities);
 
 // ---- Applying the shared state to the local video -----------------------------
 function applyState() {
@@ -759,7 +800,7 @@ function reportStatus() {
 setInterval(reportStatus, 1000);
 video.addEventListener('waiting', () => {
   if (state && !state.paused) {
-    if (!stalled) noteStall();
+    if (!stalled && Date.now() > manualSwitchUntil) noteStall(); // (not a weak connection: a quality being changed)
     stalled = true;
     reportStatus();
   }
