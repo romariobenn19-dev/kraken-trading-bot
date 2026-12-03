@@ -40,6 +40,7 @@ async function call(url, init) {
 }
 function apiGet(params) {
   const { api, code, pin } = cfg();
+  if (/\/dev(\?|$)/.test(api || '')) throw new Error("This link has Google's private test address (it ends in /dev), which only works on your own laptop. In Apps Script: Deploy → Manage deployments → copy the Web app URL (it ends in /exec).");
   const q = new URLSearchParams({ ...params, ...(params.pin ? {} : code ? { code } : { pin }) });
   return call(`${api}?${q}`);
 }

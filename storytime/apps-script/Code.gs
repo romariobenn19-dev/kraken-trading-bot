@@ -51,6 +51,11 @@ function setup() {
 function link() {
   var url = ScriptApp.getService().getUrl();
   if (!url) { Logger.log('Deploy the web app first (Deploy -> New deployment -> Web app).'); return; }
+  if (/\/dev$/.test(url)) {
+    Logger.log('Google gave the private test address (/dev). Use the real one instead: Deploy -> Manage deployments -> copy the Web app URL (ends in /exec), and build the link as:');
+    Logger.log(APP_URL + '?api=<that URL>&code=' + props_().getProperty('LISTEN_CODE'));
+    return;
+  }
   Logger.log('Her Story Time link (send it to her, and open it yourself to record):');
   Logger.log(APP_URL + '?api=' + encodeURIComponent(url) + '&code=' + props_().getProperty('LISTEN_CODE'));
 }
