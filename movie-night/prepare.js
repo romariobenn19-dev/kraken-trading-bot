@@ -568,6 +568,8 @@ async function main() {
       subtitles,
       partial: !final,
       converting: growing.length > 0,
+      // the versions still being written (every other one listed is finished and can be saved)
+      growingDirs: growing.filter((g) => ![...done.hevc, ...done.avc].some((d) => d.dir === g.dir)).map((g) => g.dir),
       preparedAt: preparedAt,
       subsFixed,
     };

@@ -45,7 +45,12 @@ const Downloads = (() => {
   /** The versions of this movie that this device can play, with their sizes. */
   async function options(mv) {
     const hevcOk = !!mv.hevc && !(typeof hevcFailed !== 'undefined' && hevcFailed) && await hevcSupport.catch(() => false);
+    // A version still being converted can't be saved yet; the finished ones can, even mid-conversion.
+    // (A film from an older laptop version that doesn't say which are growing: wait for it to finish.)
+    if (mv.converting && !Array.isArray(mv.growingDirs)) return [];
+    const growing = new Set(mv.growingDirs || []);
     const all = (mv.renditions || [])
+      .filter((r) => !growing.has(r.dir))
       .filter((r) => (isHevc(r.codec) ? hevcOk : !!mv.avc))
       .map((r) => ({ ...r, tag: (/^\d+p-(\w+)_/.exec(r.dir || '') || [])[1] || '', master: isHevc(r.codec) ? mv.hevc : mv.avc, bytes: Math.round(((r.avg || 0) * (mv.duration || 0)) / 8) }));
     // The same quality in both formats: keep the smaller (HEVC) file.
@@ -382,7 +387,7 @@ async function renderDlSheet() {
     if (dlOpenFor !== mv) return;
     const free = await Downloads.freeSpace();
     html += `<p class="muted small">Save it here ahead of time and it plays from this device: during the film your internet only keeps you in sync, so a weak connection can't make it buffer or go blurry.</p>`;
-    if (mv.converting || mv.partial) html += '<p class="muted small">The laptop is still getting this one ready. Try again when it has finished.</p>';
+    if ((mv.converting || mv.partial) && !opts.length) html += '<p class="muted small">The laptop is still getting this one ready. The first version she can save appears here as soon as it\'s finished.</p>';
     else if (!opts.length) html += '<p class="muted small">There is no version this device can save yet.</p>';
     else {
       const best = Downloads.pickBest(opts);
@@ -396,7 +401,9 @@ async function renderDlSheet() {
       html += '</div>';
       if (speed) html += `<p class="muted small">Times are from this device's last download speed (${(speed / 1e6).toFixed(1)} Mbps).</p>`;
       const top = Math.max(...opts.map((o) => o.height));
-      if (top < 1000 && mv.height && mv.height < 1000) html += `<p class="muted small">ℹ️ The laptop's original file of this film is ${h(mv.height)}p, so ${h(top)}p is as sharp as it gets. For 1080p, add a 1080p copy of the film.</p>`;
+      const busy = mv.converting || mv.partial;
+      if (busy) html += `<p class="muted small">⏳ The laptop is still making the other versions of this film${top < 1000 ? ' (1080p may appear here soon)' : ''}. The ones above are finished and can be saved now.</p>`;
+      else if (top < 1000 && mv.height && mv.height < 1000) html += `<p class="muted small">ℹ️ The laptop's original file of this film is ${h(mv.height)}p, so ${h(top)}p is as sharp as it gets. For 1080p, add a 1080p copy of the film.</p>`;
       else if (top < 1000 && (mv.height || 0) >= 1000) html += `<p class="muted small">This film is 1080p on the laptop, but not yet in a format this device plays.</p><div class="dl-buttons"><button class="ghost" data-act="want1080">Ask the laptop for a 1080p copy</button></div>`;
       if (free != null) html += `<p class="muted small">Space Movie Night can use on this device: ${Downloads.gb(free)}</p>`;
     }
