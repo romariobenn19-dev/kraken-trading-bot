@@ -77,7 +77,8 @@ function fromFiles(files) {
     };
   }).sort((a, b) => b.added - a.added);
   const music = files.filter((f) => f.folder === 'Music' && isAudio(f)).map((f) => ({ id: f.id, title: base(f.name) }));
-  return { stories: out, music, reader: settings.reader || '', listener: settings.listener || '' };
+  const scripts = data.filter((f) => /^script-.*\.txt$/i.test(f.name) && f.text).map((f) => ({ id: f.id, text: f.text, title: (/^#\s+(.+)$/m.exec(f.text) || [0, f.name.replace(/^script-|\.txt$/g, '')])[1] }));
+  return { stories: out, music, scripts, reader: settings.reader || '', listener: settings.listener || '' };
 }
 
 // ---- Saved on this device (IndexedDB) ---------------------------------------------------------
@@ -437,6 +438,7 @@ function mediaSession(s) {
 }
 
 // ---- Studio (his side): record, then publish -------------------------------------------------------
+let recCues = [];
 let rec = null, chunks = [], recStart = 0, recPaused = 0, pausedAt = 0, recTimer = null, recBlob = null, recDur = 0, analyser = null, meterRaf = 0;
 $('readerBtn').onclick = () => { show('studio'); location.hash = 'studio'; openStudio(); };
 $('studioTop').onclick = () => $('readerBtn').click();
@@ -468,6 +470,7 @@ async function loadPublished() {
   try {
     const j = await loadFiles({ pin: cfg().pin });
     $('nReader').value = j.reader; $('nListener').value = j.listener;
+    myScripts = j.scripts || []; names = { reader: j.reader || names.reader, listener: j.listener || names.listener }; loadScripts();
     list.innerHTML = '';
     for (const s of j.stories) {
       const row = document.createElement('div'); row.className = 'pub';
@@ -486,6 +489,139 @@ async function loadPublished() {
     if (!j.stories.length) list.innerHTML = '<p class="muted">Nothing published yet.</p>';
   } catch (e) { list.textContent = e.message; }
 }
+// ---- Teleprompter: read a story script while recording; its markers become the music & effects ----
+// Script format: "# Title", an optional line about it, paragraphs separated by blank lines, and markers on
+// their own lines between paragraphs: [music: cosy] [sound: rain] [voice: dream] ... [voice: off].
+// {her} and {him} become your names.
+const ALIAS = { dreamy: 'dream', echo: 'dream', cave: 'hall', radio: 'phone', deep: 'giant', tiny: 'fairy', stop: 'off', none: 'off' };
+function parseScript(text) {
+  const her = names.listener || 'my love', him = names.reader || 'me';
+  const lines = String(text).replace(/\r/g, '').replace(/\{her\}/gi, her).replace(/\{him\}/gi, him).split('\n');
+  let title = '', about = '', i = 0;
+  while (i < lines.length && !lines[i].trim()) i++;
+  if (/^#\s+/.test(lines[i] || '')) { title = lines[i].replace(/^#\s+/, '').trim(); i++; if (lines[i] && lines[i].trim() && !/^\[/.test(lines[i].trim())) { about = lines[i].trim(); i++; } }
+  const items = [];
+  let para = [];
+  const flush = () => { if (para.length) { items.push({ kind: 'para', text: para.join(' ') }); para = []; } };
+  for (; i < lines.length; i++) {
+    const l = lines[i].trim();
+    const m = /^\[\s*(music|sound|voice)\s*:\s*([a-z ]+?)\s*\]$/i.exec(l) || (/^\[\s*\/\s*voice\s*\]$/i.test(l) ? [l, 'voice', 'off'] : null);
+    if (m) {
+      flush();
+      const kind = m[1].toLowerCase(); let v = m[2].toLowerCase().trim(); v = ALIAS[v] || v;
+      const ok = kind === 'music' ? v === 'off' || Stage.MOODS[v] : kind === 'sound' ? Stage.SFX[v] : v === 'off' || Stage.VOICE[v];
+      if (ok) items.push({ kind: 'cue', type: kind === 'sound' ? 'sfx' : kind, value: v });
+    } else if (!l) flush();
+    else para.push(l);
+  }
+  flush();
+  return { title, about, items, words: items.filter((x) => x.kind === 'para').map((x) => x.text).join('\n\n') };
+}
+const tp = { script: null, cur: -1, times: [], size: Number(store.get('st_tpsize')) || 26 };
+const tpParas = () => tp.script.items.map((x, i) => (x.kind === 'para' ? i : -1)).filter((i) => i >= 0);
+function tpRender() {
+  const box = $('prompter');
+  box.innerHTML = '';
+  box.style.fontSize = `${tp.size}px`;
+  if (!tp.script) return;
+  const paras = tpParas();
+  tp.script.items.forEach((it, i) => {
+    const el = document.createElement('div');
+    if (it.kind === 'para') {
+      el.className = 'tp-p' + (i === paras[tp.cur] ? ' now' : paras.indexOf(i) >= 0 && paras.indexOf(i) < tp.cur ? ' past' : '');
+      el.textContent = it.text;
+    } else {
+      el.className = 'tp-cue';
+      el.textContent = it.type === 'music' ? (it.value === 'off' ? '🔇 music stops' : `🎵 ${Stage.MOODS[it.value]}`) : it.type === 'sfx' ? Stage.SFX[it.value] : it.value === 'off' ? '🎭 voice back to normal' : `🎭 ${Stage.VOICE[it.value]}`;
+      if (tp.times[i] != null) el.classList.add('done');
+    }
+    box.append(el);
+  });
+  const now = box.querySelector('.tp-p.now');
+  if (now) box.scrollTo({ top: now.offsetTop - box.clientHeight * 0.3, behavior: 'smooth' });
+}
+/** Give every marker between the current paragraph and the next one the time t. */
+function tpStamp(t, uptoParaIdx) {
+  const paras = tpParas(), from = tp.cur < 0 ? 0 : paras[tp.cur] + 1, to = uptoParaIdx >= paras.length ? tp.script.items.length : paras[uptoParaIdx];
+  for (let i = from; i < to; i++) if (tp.script.items[i].kind === 'cue' && tp.times[i] == null) tp.times[i] = Math.round(t * 10) / 10;
+}
+function tpAdvance() {
+  if (!tp.script || !rec || rec.state !== 'recording') return;
+  const paras = tpParas();
+  if (tp.cur >= paras.length - 1) return;
+  tpStamp(elapsed() / 1000, tp.cur + 1);
+  tp.cur++; tpRender();
+}
+$('prompter').onclick = tpAdvance;
+$('prompter').onkeydown = (e) => { if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); tpAdvance(); } };
+$('tpBack').onclick = () => {
+  if (!tp.script || tp.cur <= 0) return;
+  const paras = tpParas();
+  for (let i = paras[tp.cur - 1] + 1; i < paras[tp.cur]; i++) tp.times[i] = null; // those markers get placed again
+  tp.cur--; tpRender();
+};
+$('tpBigger').onclick = () => { tp.size = Math.min(44, tp.size + 2); store.set('st_tpsize', String(tp.size)); tpRender(); };
+$('tpSmaller').onclick = () => { tp.size = Math.max(16, tp.size - 2); store.set('st_tpsize', String(tp.size)); tpRender(); };
+/** The markers reached while recording -> music, sound and voice cues. */
+function tpCues(total) {
+  if (!tp.script) return [];
+  const cues = []; let openVoice = null;
+  tp.script.items.forEach((it, i) => {
+    const t = tp.times[i];
+    if (it.kind !== 'cue' || t == null) return;
+    if (it.type === 'music') cues.push({ type: 'music', t, mood: it.value });
+    else if (it.type === 'sfx') cues.push({ type: 'sfx', t, sfx: it.value });
+    else {
+      if (openVoice) { openVoice.end = t; openVoice = null; }
+      if (it.value !== 'off') { openVoice = { type: 'voice', t, end: null, fx: it.value }; cues.push(openVoice); }
+    }
+  });
+  if (openVoice) openVoice.end = Math.round(total * 10) / 10;
+  return cues;
+}
+let myScripts = [];
+async function loadScripts() {
+  const sel = $('scriptSel'), keep = sel.value;
+  sel.innerHTML = '<option value="">📜 Read from a script… (or just record)</option>';
+  let bundled = [];
+  try { bundled = await (await fetch('scripts/index.json', { cache: 'no-cache' })).json(); } catch { /* offline */ }
+  const g1 = document.createElement('optgroup'); g1.label = 'Stories written for you';
+  for (const b of bundled) g1.append(new Option(`${b.title} · ${b.about}`, `b:${b.file}`));
+  if (bundled.length) sel.append(g1);
+  if (myScripts.length) {
+    const g2 = document.createElement('optgroup'); g2.label = 'Your scripts';
+    for (const m of myScripts) g2.append(new Option(m.title, `m:${m.id}`));
+    sel.append(g2);
+  }
+  sel.append(new Option('✍️ Paste a script…', 'paste'));
+  if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+}
+async function useScript(text) {
+  tp.script = parseScript(text); tp.cur = -1; tp.times = [];
+  if (tp.script.title) $('sTitle').value = tp.script.title;
+  $('sWords').value = tp.script.words;
+  $('prompter').classList.remove('hidden'); $('tpRow').classList.remove('hidden'); $('scriptPasteBox').classList.add('hidden');
+  tpRender();
+}
+$('scriptSel').onchange = async () => {
+  const v = $('scriptSel').value;
+  $('scriptPasteBox').classList.toggle('hidden', v !== 'paste');
+  if (!v || v === 'paste') { tp.script = null; $('prompter').classList.add('hidden'); $('tpRow').classList.add('hidden'); return; }
+  try {
+    const text = v.startsWith('b:') ? await (await fetch(`scripts/${v.slice(2)}`, { cache: 'no-cache' })).text() : (myScripts.find((m) => `m:${m.id}` === v) || {}).text;
+    await useScript(text || '');
+  } catch (e) { toast(`Couldn't open that script (${e.message}).`); }
+};
+$('scriptUse').onclick = async () => {
+  const text = $('scriptPaste').value.trim();
+  if (!text) return;
+  const parsed = parseScript(text);
+  const name = `script-${(parsed.title || 'my-story').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50)}.txt`;
+  try { await apiPost({ pin: cfg().pin, action: 'write', folder: 'data', name, text }); } catch (e) { toast(`Saved here only (${e.message}).`); }
+  await useScript(text);
+  loadPublished();
+};
+
 const recType = () => ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
 const elapsed = () => (rec && rec.state === 'paused' ? pausedAt : Date.now()) - recStart - recPaused;
 $('recBtn').onclick = async () => {
@@ -499,11 +635,18 @@ $('recBtn').onclick = async () => {
   rec.onstop = () => {
     stream.getTracks().forEach((t) => t.stop()); stopMeter();
     recDur = elapsed() / 1000; recBlob = new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' });
+    if (tp.script) {
+      // Markers right after the last paragraph read (e.g. "music stops") land at the end.
+      tpStamp(recDur, tp.cur + 1);
+      recCues = tpCues(recDur);
+      if (recCues.length) toast(`${recCues.length} music, sound and voice moments placed for you ✨`, 4500);
+    } else recCues = [];
     $('preview').src = URL.createObjectURL(recBlob); $('preview').classList.remove('hidden');
     $('afterRec').classList.remove('hidden');
     $('recBtn').classList.remove('hidden', 'live'); $('recBtn').disabled = true; $('pauseBtn').classList.add('hidden'); $('stopBtn').classList.add('hidden');
   };
   rec.start(1000);
+  if (tp.script) { tp.cur = -1; tp.times = []; tpStamp(0, 0); tp.cur = 0; tpRender(); $('prompter').focus(); }
   $('recBtn').classList.add('hidden'); $('pauseBtn').classList.remove('hidden'); $('stopBtn').classList.remove('hidden');
   $('pauseBtn').textContent = 'Pause'; $('afterRec').classList.add('hidden'); $('preview').classList.add('hidden');
   clearInterval(recTimer); recTimer = setInterval(() => { $('recTime').textContent = fmt(elapsed() / 1000); }, 250);
@@ -517,7 +660,8 @@ $('pauseBtn').onclick = () => {
 $('stopBtn').onclick = () => { if (rec && rec.state !== 'inactive') { if (rec.state === 'paused') recPaused += Date.now() - pausedAt; rec.stop(); clearInterval(recTimer); } };
 $('redoBtn').onclick = () => {
   if (!confirm('Record this one again from the start?')) return;
-  recBlob = null; $('preview').classList.add('hidden'); $('afterRec').classList.add('hidden'); $('recBtn').disabled = false; $('recTime').textContent = '0:00';
+  recBlob = null; recCues = []; $('preview').classList.add('hidden'); $('afterRec').classList.add('hidden'); $('recBtn').disabled = false; $('recTime').textContent = '0:00';
+  if (tp.script) { tp.cur = -1; tp.times = []; tpRender(); }
 };
 function startMeter(stream) {
   const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -536,7 +680,7 @@ function stopMeter() { cancelAnimationFrame(meterRaf); $('meter').style.width = 
 $('fileIn').onchange = () => {
   const f = $('fileIn').files[0];
   if (!f) return;
-  recBlob = f; recDur = 0;
+  recBlob = f; recDur = 0; recCues = [];
   if (!$('sTitle').value) $('sTitle').value = f.name.replace(/\.[^.]+$/, '');
   $('preview').src = URL.createObjectURL(f); $('preview').classList.remove('hidden'); $('afterRec').classList.remove('hidden');
   $('preview').onloadedmetadata = () => { if (Number.isFinite($('preview').duration)) recDur = $('preview').duration; };
@@ -559,7 +703,7 @@ $('publishBtn').onclick = async () => {
       const r = await apiPost({ action: 'upload', pin: cfg().pin, folder: '', name: `${title.replace(/[\\/:*?"<>|]/g, '').slice(0, 110) || 'Story'}.${ext}`, mime: type, uploadId, index: i, count, data });
       if (i === count - 1) {
         // The story's details live next to it, in data/<id>.json.
-        await writeData(`${r.id}.json`, { title, note: $('sNote').value.trim(), words: $('sWords').value.trim(), duration: Math.round(recDur) || null, cues: [] });
+        await writeData(`${r.id}.json`, { title, note: $('sNote').value.trim(), words: $('sWords').value.trim(), duration: Math.round(recDur) || null, cues: recCues || [] });
       }
     }
     $('pubMsg').textContent = '';

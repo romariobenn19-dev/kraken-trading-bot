@@ -159,3 +159,18 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 .name-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; }
 .name-row input { margin: 6px 0 0; }
 @media (max-width: 520px) { .name-row { grid-template-columns: 1fr; } }
+
+/* Teleprompter */
+.script-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.script-bar select { flex: 1; min-width: 0; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--text); }
+.script-bar select option, .script-bar select optgroup { background: #2c1d47; }
+.prompter { text-align: left; height: 52vh; overflow-y: auto; background: #140d22; position: relative; z-index: 2; border: 1px solid var(--line); border-radius: 18px;
+  padding: 18vh 18px 30vh; font-family: Georgia, serif; line-height: 1.55; cursor: pointer; scroll-behavior: smooth; outline: none; }
+.tp-p { margin: 0 0 .9em; color: rgba(251, 238, 230, .45); transition: color .3s; }
+.tp-p.past { color: rgba(251, 238, 230, .22); }
+.tp-p.now { color: #fff; text-shadow: 0 0 18px rgba(255, 213, 138, .25); }
+.tp-cue { display: inline-block; font: 600 13px/1.2 "Nunito", system-ui, sans-serif; color: var(--gold); background: rgba(255, 213, 138, .1); border: 1px dashed rgba(255, 213, 138, .45);
+  border-radius: 999px; padding: 4px 10px; margin: 0 0 .9em; }
+.tp-cue.done { opacity: .45; border-style: solid; }
+.tp-cue.done::after { content: ' ✓'; }
+.tp-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 10px; text-align: left; }
