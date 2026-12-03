@@ -16,8 +16,10 @@ your laptop is off.
   **Music** folder inside your Story Time folder in Google Drive.
 
 Your recordings live in a private folder in **your Google Drive** ("Story Time"). A small Google Apps
-Script hands them to her app. Nothing is public: her app needs her listening code, and publishing
-needs your PIN. Free, no credit card.
+Script is only a **storage box**: it stores and hands out files, nothing else, and never needs changing.
+Everything else (stories, notes, music & effects, hearts, names) lives in the app, so fixes and new
+features arrive with app updates. Nothing is public: reading needs her listening code, changing anything
+needs your PIN (her app can only leave hearts). Free, no credit card.
 
 ## Set it up (about 10 minutes, once)
 
@@ -32,8 +34,7 @@ needs your PIN. Free, no credit card.
 4. **Deploy** → **New deployment** → ⚙️ → **Web app**.
    *Execute as:* **Me**. *Who has access:* **Anyone**. → **Deploy**.
 5. Choose the function **`link`** and click **▶ Run**. The log shows **her Story Time link**.
-6. Optional: in the code, find `setNames('Daddy', 'Dolly')`, put your pet names in, choose the function
-   **`names`** and **▶ Run**. The app then says "Hi Dolly" and "read to you by Daddy".
+6. Your names ("Hi Dolly 🌙 · read to you by Daddy") are set in the app: studio → **Your names**.
 
 ### 2. Her app
 1. Send her the link from step 5 (WhatsApp is fine). She opens it in **Chrome**.
@@ -48,7 +49,7 @@ A picture with the same name becomes its cover, and a text file with the same na
 
 ## Good to know
 - Recordings are about 0.5 MB a minute, so a 20-minute story is about 10 MB. Google gives you 15 GB free.
-- **Updating the script** (e.g. for music & effects): paste the new `Code.gs` over the old one, Save, run
-  `setup` once (it adds the Music folder), then deploy again with **Deploy → Manage deployments → Edit → New version**
-  (that keeps the same link).
+- **Coming from the first version of the script?** Paste the final `Code.gs` over it once, Save, run
+  `setup` (it adds the Music and data folders; your codes stay the same), then **Deploy → Manage deployments →
+  ✏️ → Version: New version → Deploy** (that keeps the same link). Stories you already published keep working.
 - The app itself is hosted free on GitHub Pages (branch `storytime-site`).

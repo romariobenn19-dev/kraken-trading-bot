@@ -27,20 +27,56 @@ function toast(t, ms = 3200) { const el = $('toast'); el.textContent = t; el.cla
 })();
 const cfg = () => ({ api: store.get('st_api'), code: store.get('st_code'), pin: store.get('st_pin') });
 
-async function apiGet(params) {
-  const { api, code, pin } = cfg();
-  const q = new URLSearchParams({ ...params, ...(params.pin ? {} : code ? { code } : { pin }) });
-  const r = await fetch(`${api}?${q}`, { redirect: 'follow' });
-  const j = await r.json();
+// The Google side is only a storage box (apps-script/Code.gs): files in his Drive folder, nothing else.
+// Everything about stories is worked out here, so fixes and new features only need the app.
+const REACH = "Couldn't reach your Google storage. In Apps Script: Deploy → Manage deployments → it should say Execute as: Me, Who has access: Anyone";
+async function call(url, init) {
+  let r;
+  try { r = await fetch(url, { redirect: 'follow', ...init }); } catch { throw new Error(REACH); }
+  let j;
+  try { j = await r.json(); } catch { throw new Error(REACH); }
   if (j.error) throw new Error(j.error);
   return j;
 }
-async function apiPost(body) {
-  // text/plain keeps it a "simple" request (no CORS preflight, which Apps Script can't answer).
-  const r = await fetch(cfg().api, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
-  const j = await r.json();
-  if (j.error) throw new Error(j.error);
-  return j;
+function apiGet(params) {
+  const { api, code, pin } = cfg();
+  const q = new URLSearchParams({ ...params, ...(params.pin ? {} : code ? { code } : { pin }) });
+  return call(`${api}?${q}`);
+}
+// text/plain keeps it a "simple" request (no CORS preflight, which Apps Script can't answer).
+const apiPost = (body) => call(cfg().api, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
+const writeData = (name, obj, auth = { pin: cfg().pin }) => apiPost({ ...auth, action: 'write', folder: 'data', name, text: JSON.stringify(obj) });
+
+/** All the files in his Story Time folder -> the stories, songs and settings the app shows. */
+async function loadFiles(auth = {}) {
+  const j = await apiGet({ action: 'files', ...auth });
+  if (!Array.isArray(j.files)) throw new Error('Your Google script is an older version: paste the final Code.gs once (see the Story Time guide), then deploy a new version.');
+  return fromFiles(j.files);
+}
+const parse = (t, d) => { try { return JSON.parse(t); } catch { return d; } };
+function fromFiles(files) {
+  const isAudio = (f) => /^audio\//.test(f.mime) || /\.(m4a|mp3|ogg|opus|webm|wav|aac)$/i.test(f.name);
+  const base = (n) => n.replace(/\.cues\.json$/i, '').replace(/\.[^.]+$/, '');
+  const root = files.filter((f) => f.folder === ''), data = files.filter((f) => f.folder === 'data');
+  const dataBy = new Map(data.map((f) => [f.name, f]));
+  const side = (b, test) => root.find((f) => base(f.name) === b && test(f));
+  const settings = parse((dataBy.get('settings.json') || {}).text, {}) || {};
+  const out = root.filter(isAudio).map((f) => {
+    const b = base(f.name), metaFile = dataBy.get(`${f.id}.json`);
+    const legacy = parse(f.desc, null) || (f.desc ? { note: f.desc } : {});   // stories published by the first version
+    const meta = metaFile ? parse(metaFile.text, {}) : legacy;
+    const oldCues = side(b, (x) => /\.cues\.json$/i.test(x.name)), words = side(b, (x) => /\.txt$/i.test(x.name) || x.mime === 'application/vnd.google-apps.document');
+    const cover = side(b, (x) => /^image\//.test(x.mime));
+    const heart = dataBy.get(`heart-${f.id}.json`);
+    return {
+      id: f.id, title: meta.title || b, note: meta.note || '', size: f.size, type: f.mime, added: f.created,
+      cover: cover ? cover.id : null, words: meta.words || (words && words.text) || '', duration: meta.duration || null,
+      cues: meta.cues || (oldCues ? parse(oldCues.text, []) : []), heart: heart ? (parse(heart.text, {}).at || heart.modified) : null,
+      metaId: metaFile ? metaFile.id : null, extra: [oldCues, words, cover].filter(Boolean).map((x) => x.id),
+    };
+  }).sort((a, b) => b.added - a.added);
+  const music = files.filter((f) => f.folder === 'Music' && isAudio(f)).map((f) => ({ id: f.id, title: base(f.name) }));
+  return { stories: out, music, reader: settings.reader || '', listener: settings.listener || '' };
 }
 
 // ---- Saved on this device (IndexedDB) ---------------------------------------------------------
@@ -98,7 +134,7 @@ const coverUrls = new Map();
 async function loadCover(s) {
   if (coverUrls.has(s.cover)) return coverUrls.get(s.cover);
   let blob = await saved.get('covers', s.cover);
-  if (!blob && navigator.onLine) { blob = await fetchFile(s.cover, 'cover'); await saved.put('covers', s.cover, blob); }
+  if (!blob && navigator.onLine) { blob = await fetchFile(s.cover, 'piece'); await saved.put('covers', s.cover, blob); }
   const url = blob ? URL.createObjectURL(blob) : null;
   coverUrls.set(s.cover, url);
   return url;
@@ -149,7 +185,7 @@ async function refresh(quiet) {
   render();
   if (!navigator.onLine) { if (!quiet) status('Offline - your saved stories still play.'); return; }
   try {
-    const j = await apiGet({ action: 'list' });
+    const j = await loadFiles();
     const before = new Set(stories.map((s) => s.id));
     stories = j.stories || [];
     names = { reader: j.reader || '', listener: j.listener || '' };
@@ -299,11 +335,12 @@ $('heartBtn').onclick = async () => {
   const s = current;
   store.set(`st_heart_${s.id}`, '1');
   $('heartBtn').classList.add('sent'); $('heartBtn').firstChild.textContent = '💗 ';
-  try { await apiPost({ action: 'heart', code: cfg().code, id: s.id }); toast('Heart sent 💗'); } catch { toast('Heart saved - it will reach him next time you are online.'); store.set(`st_heart_pending_${s.id}`, '1'); }
+  try { await sendHeart(s.id); toast('Heart sent 💗'); } catch { toast('Heart saved - it will reach him next time you are online.'); store.set(`st_heart_pending_${s.id}`, '1'); }
 };
+const sendHeart = (id) => writeData(`heart-${id}.json`, { at: Date.now() }, { code: cfg().code });
 async function sendPendingHearts() {
   for (const s of stories) if (store.get(`st_heart_pending_${s.id}`)) {
-    try { await apiPost({ action: 'heart', code: cfg().code, id: s.id }); store.del(`st_heart_pending_${s.id}`); } catch { return; }
+    try { await sendHeart(s.id); store.del(`st_heart_pending_${s.id}`); } catch { return; }
   }
 }
 
@@ -412,6 +449,10 @@ function openStudio() {
     $('herLink').textContent = `${location.origin}${location.pathname}?api=${encodeURIComponent(api)}&code=${code}`;
   }
 }
+$('nSave').onclick = async () => {
+  try { await writeData('settings.json', { reader: $('nReader').value.trim(), listener: $('nListener').value.trim() }); toast('Saved 💛'); refresh(true); }
+  catch (e) { toast(e.message, 6000); }
+};
 $('copyHer').onclick = async () => {
   try { await navigator.clipboard.writeText($('herLink').textContent); toast('Copied - send it to her 💛'); } catch { toast('Select the link and copy it'); }
 };
@@ -419,12 +460,13 @@ $('pinGo').onclick = async () => {
   const pin = $('pinInput').value.trim();
   if (!pin) return;
   store.set('st_pin', pin);
-  try { await apiGet({ action: 'list', pin }); openStudio(); } catch (e) { store.del('st_pin'); $('pinMsg').textContent = `That didn't work (${e.message}).`; }
+  try { await loadFiles({ pin }); openStudio(); } catch (e) { store.del('st_pin'); $('pinMsg').textContent = `That didn't work (${e.message}).`; }
 };
 async function loadPublished() {
   const list = $('pubList');
   try {
-    const j = await apiGet({ action: 'list', pin: cfg().pin });
+    const j = await loadFiles({ pin: cfg().pin });
+    $('nReader').value = j.reader; $('nListener').value = j.listener;
     list.innerHTML = '';
     for (const s of j.stories) {
       const row = document.createElement('div'); row.className = 'pub';
@@ -433,7 +475,11 @@ async function loadPublished() {
       const fx = document.createElement('button'); fx.className = 'ghost fx'; fx.textContent = s.cues && s.cues.length ? `✨ Edit (${s.cues.length})` : '✨ Music & effects';
       fx.onclick = () => openEditor(s, j.music || []);
       const del = document.createElement('button'); del.className = 'ghost'; del.textContent = 'Remove';
-      del.onclick = async () => { if (!confirm(`Remove "${s.title}"? It goes to your Google Drive bin.`)) return; await apiPost({ action: 'remove', pin: cfg().pin, id: s.id }).catch((e) => toast(e.message)); loadPublished(); };
+      del.onclick = async () => {
+        if (!confirm(`Remove "${s.title}"? It goes to your Google Drive bin.`)) return;
+        try { for (const id of [s.id, s.metaId, ...s.extra].filter(Boolean)) await apiPost({ action: 'delete', pin: cfg().pin, id }); } catch (e) { toast(e.message); }
+        loadPublished(); refresh(true);
+      };
       row.append(t, h, fx, del); list.append(row);
     }
     if (!j.stories.length) list.innerHTML = '<p class="muted">Nothing published yet.</p>';
@@ -509,7 +555,11 @@ $('publishBtn').onclick = async () => {
     for (let i = 0; i < count; i++) {
       $('pubMsg').textContent = `Publishing… ${Math.round((i / count) * 100)}%`;
       const data = await blobToBase64(recBlob.slice(i * PIECE, (i + 1) * PIECE));
-      await apiPost({ action: 'upload', pin: cfg().pin, uploadId, index: i, count, data, title, note: $('sNote').value.trim(), words: $('sWords').value.trim(), type, ext, duration: Math.round(recDur) || null });
+      const r = await apiPost({ action: 'upload', pin: cfg().pin, folder: '', name: `${title.replace(/[\\/:*?"<>|]/g, '').slice(0, 110) || 'Story'}.${ext}`, mime: type, uploadId, index: i, count, data });
+      if (i === count - 1) {
+        // The story's details live next to it, in data/<id>.json.
+        await writeData(`${r.id}.json`, { title, note: $('sNote').value.trim(), words: $('sWords').value.trim(), duration: Math.round(recDur) || null, cues: [] });
+      }
     }
     $('pubMsg').textContent = '';
     toast('Published - it will appear on her side 💛', 5000);
@@ -622,7 +672,8 @@ $('edSave').onclick = async () => {
   const btn = $('edSave'); btn.disabled = true;
   try {
     const cues = edCues.slice().sort((a, b) => a.t - b.t);
-    await apiPost({ action: 'cues', pin: cfg().pin, id: edStory.id, cues });
+    const s = edStory;
+    await writeData(`${s.id}.json`, { title: s.title, note: s.note, words: s.words, duration: s.duration, cues });
     toast('Saved - she will hear it with the music and effects 💛', 4500);
     edStory.cues = cues;
     refresh(true);
