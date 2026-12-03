@@ -72,7 +72,7 @@ function fromFiles(files) {
     return {
       id: f.id, title: meta.title || b, note: meta.note || '', size: f.size, type: f.mime, added: f.created,
       cover: cover ? cover.id : null, words: meta.words || (words && words.text) || '', duration: meta.duration || null,
-      cues: meta.cues || (oldCues ? parse(oldCues.text, []) : []), heart: heart ? (parse(heart.text, {}).at || heart.modified) : null,
+      cues: meta.cues || (oldCues ? parse(oldCues.text, []) : []), polish: !!meta.polish, heart: heart ? (parse(heart.text, {}).at || heart.modified) : null,
       metaId: metaFile ? metaFile.id : null, extra: [oldCues, words, cover].filter(Boolean).map((x) => x.id),
     };
   }).sort((a, b) => b.added - a.added);
@@ -263,7 +263,7 @@ async function openStory(s) {
   $('heartBtn').classList.toggle('sent', !!(s.heart || store.get(`st_heart_${s.id}`)));
   $('heartBtn').firstChild.textContent = s.heart || store.get(`st_heart_${s.id}`) ? '💗 ' : '🤍 ';
   audio.pause();
-  const fancy = !!(s.cues && s.cues.length);
+  const fancy = !!((s.cues && s.cues.length) || s.polish);
   audio = fancy ? fxEl : plainEl;
   $('musicVolRow').classList.toggle('hidden', !fancy);
   $('pLoading').classList.remove('hidden');
@@ -497,6 +497,7 @@ async function loadPublished() {
   try {
     const j = await loadFiles({ pin: cfg().pin });
     $('nReader').value = j.reader; $('nListener').value = j.listener;
+    studioMusic = j.music || [];
     myScripts = j.scripts || []; names = { reader: j.reader || names.reader, listener: j.listener || names.listener }; loadScripts();
     list.innerHTML = '';
     for (const s of j.stories) {
@@ -606,7 +607,7 @@ function tpCues(total) {
   if (openVoice) openVoice.end = Math.round(total * 10) / 10;
   return cues;
 }
-let myScripts = [];
+let myScripts = [], studioMusic = [];
 async function loadScripts() {
   const sel = $('scriptSel'), keep = sel.value;
   sel.innerHTML = '<option value="">📜 Read from a script… (or just record)</option>';
@@ -716,10 +717,11 @@ $('fileIn').onchange = () => {
   $('preview').onloadedmetadata = () => { if (Number.isFinite($('preview').duration)) recDur = $('preview').duration; };
 };
 const blobToBase64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
-$('publishBtn').onclick = async () => {
+$('publishBtn').onclick = () => publishNow();
+async function publishNow() {
   const title = $('sTitle').value.trim();
-  if (!title) { toast('Give the story a title first.'); $('sTitle').focus(); return; }
-  if (!recBlob) return;
+  if (!title) { toast('Give the story a title first.'); show('studio'); $('sTitle').focus(); return false; }
+  if (!recBlob) return false;
   const btn = $('publishBtn'); btn.disabled = true;
   const PIECE = 9 * 1024 * 1024; // (a multiple of 3 bytes isn't needed: each piece is decoded on its own)
   const count = Math.max(1, Math.ceil(recBlob.size / PIECE));
@@ -733,7 +735,7 @@ $('publishBtn').onclick = async () => {
       const r = await apiPost({ action: 'upload', pin: cfg().pin, folder: '', name: `${title.replace(/[\\/:*?"<>|]/g, '').slice(0, 110) || 'Story'}.${ext}`, mime: type, uploadId, index: i, count, data });
       if (i === count - 1) {
         // The story's details live next to it, in data/<id>.json.
-        await writeData(`${r.id}.json`, { title, note: $('sNote').value.trim(), words: $('sWords').value.trim(), duration: Math.round(recDur) || null, cues: recCues || [] });
+        await writeData(`${r.id}.json`, { title, note: $('sNote').value.trim(), words: $('sWords').value.trim(), duration: Math.round(recDur) || null, cues: recCues || [], polish: true });
       }
     }
     $('pubMsg').textContent = '';
@@ -741,8 +743,14 @@ $('publishBtn').onclick = async () => {
     $('sTitle').value = ''; $('sNote').value = ''; $('sWords').value = ''; recBlob = null;
     $('preview').classList.add('hidden'); $('afterRec').classList.add('hidden'); $('recBtn').disabled = false; $('recTime').textContent = '0:00'; $('fileIn').value = '';
     loadPublished(); refresh(true);
-  } catch (e) { $('pubMsg').textContent = `Couldn't publish (${e.message}). Your recording is still here - try again.`; }
+    return true;
+  } catch (e) { $('pubMsg').textContent = `Couldn't publish (${e.message}). Your recording is still here - try again.`; toast(`Couldn't publish (${e.message})`, 6000); return false; }
   finally { btn.disabled = false; }
+}
+// Hear it exactly as she will (polished voice, music, sounds, voice effects) and adjust, before publishing.
+$('previewFx').onclick = () => {
+  if (!recBlob) return;
+  openEditor({ draft: true, id: 'draft', title: $('sTitle').value.trim() || 'Your new recording', cues: recCues || [], duration: recDur, blob: recBlob }, studioMusic);
 };
 
 // ---- Editor (his side): music, voice effects and sounds on a published story ----------------------
@@ -755,10 +763,11 @@ const cueLabel = (c) => c.type === 'music'
 async function openEditor(s, music) {
   edStory = s; edMusic = music; edCues = (s.cues || []).map((c) => ({ ...c })); edOpenVoice = null;
   show('editor'); location.hash = 'editor';
-  $('edTitle').textContent = s.title;
+  $('edTitle').textContent = s.draft ? `${s.title} · preview (not published yet)` : s.title;
+  $('edSave').textContent = s.draft ? 'Publish to her ❤️' : 'Save for her ❤️';
   $('edMain').classList.add('hidden'); $('edLoading').classList.remove('hidden');
   try {
-    const blob = await getAudio(s, (f) => { $('edLoading').textContent = `Loading the recording… ${Math.round(f * 100)}%`; });
+    const blob = s.draft ? s.blob : await getAudio(s, (f) => { $('edLoading').textContent = `Loading the recording… ${Math.round(f * 100)}%`; });
     edEl.src = URL.createObjectURL(blob);
     if (!edStage) edStage = new Stage(edEl, { trackUrl });
     edStage.setCues(edCues);
@@ -797,7 +806,11 @@ $('edPlay').onclick = () => (edEl.paused ? edEl.play().catch(() => {}) : edEl.pa
 $('edBack5').onclick = () => { edEl.currentTime = Math.max(0, edEl.currentTime - 5); edDraw(); };
 $('edFwd5').onclick = () => { edEl.currentTime = Math.min(edEl.duration || 0, edEl.currentTime + 5); edDraw(); };
 $('edLine').onclick = (e) => { const r = $('edLine').getBoundingClientRect(); edEl.currentTime = ((e.clientX - r.left) / r.width) * (edEl.duration || 0); edDraw(); };
-$('edBack').onclick = () => { edEl.pause(); show('studio'); openStudio(); };
+$('edBack').onclick = () => {
+  edEl.pause();
+  if (edStory && edStory.draft) recCues = edCues.slice().sort((a, b) => a.t - b.t); // keep the adjustments
+  show('studio'); openStudio();
+};
 /** A little menu of choices; resolves with the chosen value (or null). */
 function pick(groups) {
   return new Promise((resolve) => {
@@ -844,11 +857,18 @@ $('addSfx').onclick = async (e) => {
   edStage.sfx(v); // hear it now
 };
 $('edSave').onclick = async () => {
+  if (edStory && edStory.draft) {
+    edEl.pause();
+    recCues = edCues.slice().sort((a, b) => a.t - b.t);
+    show('studio'); openStudio();
+    await publishNow();
+    return;
+  }
   const btn = $('edSave'); btn.disabled = true;
   try {
     const cues = edCues.slice().sort((a, b) => a.t - b.t);
     const s = edStory;
-    await writeData(`${s.id}.json`, { title: s.title, note: s.note, words: s.words, duration: s.duration, cues });
+    await writeData(`${s.id}.json`, { title: s.title, note: s.note, words: s.words, duration: s.duration, cues, polish: s.polish });
     toast('Saved - she will hear it with the music and effects 💛', 4500);
     edStory.cues = cues;
     refresh(true);
