@@ -5,7 +5,7 @@
  *   stage.setCues([{ t, type: 'music', mood }, { t, end, type: 'voice', fx }, { t, type: 'sfx', sfx }]);
  *
  * Moods:   sleepy romantic cosy magical mystery adventure lullaby off, or 'track:<id>' (a real music file)
- * Voice:   giant fairy hall dream phone whisper echo underwater robot ghost
+ * Voice:   giant fairy hall dream phone whisper echo underwater robot ghost velvet pillow glow haze
  *          (a voice cue may carry amt 0-1: how strongly the effect is mixed in; default 1)
  * Tone:    { type: 'tone', t: 0, v } - his whole voice, v from -1 (softer, warmer) to +1 (crisper, sharper)
  * Sounds:  thunder rain wind waves heartbeat knock chimes footsteps birds
@@ -24,6 +24,7 @@
   };
   const VOICE = {
     giant: '🗣️ Giant / deep', fairy: '🧚 Tiny / fairy', hall: '🏰 Big hall / cave', dream: '💭 Dreamy echo', phone: '📞 Phone / old radio', whisper: '🤫 Close whisper',
+    velvet: '🧸 Velvet (warm & soft)', pillow: '🛏️ Pillow talk (close & hushed)', glow: '✨ Dreamy glow', haze: '🌫️ Floating haze',
     echo: '⛰️ Mountain echo', underwater: '🫧 Underwater', robot: '🤖 Robot', ghost: '👻 Ghostly',
   };
   const SFX = {
@@ -124,7 +125,7 @@
         const tail = after(); node.connect(tail.in); return { in: inp, out: tail.out };
       };
       path('giant', () => pitch(0.74, () => { const lp = ctx.createBiquadFilter(); lp.type = 'lowshelf'; lp.frequency.value = 220; lp.gain.value = 6; const r = reverb(1.6, 3, 0.25); lp.connect(r.in); return { in: lp, out: r.out }; }));
-      path('fairy', () => pitch(1.38, () => { const inp = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(1), fb = ctx.createGain(), hp = ctx.createBiquadFilter(); d.delayTime.value = 0.18; fb.gain.value = 0.3; hp.type = 'highpass'; hp.frequency.value = 400; inp.connect(hp).connect(out); hp.connect(d).connect(fb).connect(d); fb.connect(out); return { in: inp, out }; }));
+      path('fairy', () => pitch(1.38, () => { const inp = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(1), fb = ctx.createGain(), hp = ctx.createBiquadFilter(); d.delayTime.value = 0.18; fb.gain.value = 0.3; hp.type = 'highpass'; hp.frequency.value = 400; out.gain.value = 2.6; inp.connect(hp).connect(out); hp.connect(d).connect(fb).connect(d); fb.connect(out); return { in: inp, out }; }));
       path('raw', () => { const g = ctx.createGain(); return { in: g, out: g }; }); // already enhanced: as it is
       path('hall', () => reverb(3.2, 2.2, 0.75));
       path('dream', () => { const inp = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(2), fb = ctx.createGain(), lp = ctx.createBiquadFilter(); d.delayTime.value = 0.32; fb.gain.value = 0.48; lp.type = 'lowpass'; lp.frequency.value = 2200; inp.connect(out); inp.connect(d); d.connect(lp).connect(fb).connect(d); fb.connect(out); const r = reverb(2.5, 2.5, 0.5); out.connect(r.in); return { in: inp, out: r.out }; });
@@ -133,8 +134,39 @@
       const lfo = (rate, depth, target) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = rate; g.gain.value = depth; o.connect(g).connect(target); o.start(); };
       path('echo', () => { const inp = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(2), fb = ctx.createGain(), lp = ctx.createBiquadFilter(), w = ctx.createGain(); d.delayTime.value = 0.45; fb.gain.value = 0.42; lp.type = 'lowpass'; lp.frequency.value = 2800; w.gain.value = 0.7; inp.connect(out); inp.connect(d); d.connect(lp).connect(fb).connect(d); lp.connect(w).connect(out); return { in: inp, out }; });
       path('underwater', () => { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 5; lfo(0.6, 220, lp.frequency); const g = ctx.createGain(); g.gain.value = 1.6; const r = reverb(1.2, 3, 0.35); lp.connect(g).connect(r.in); return { in: lp, out: r.out }; });
-      path('robot', () => { const inp = ctx.createGain(), rm = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(0.1), fb = ctx.createGain(), bp = ctx.createBiquadFilter(); rm.gain.value = 0; lfo(60, 1, rm.gain); d.delayTime.value = 0.009; fb.gain.value = 0.55; bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.6; inp.connect(rm).connect(bp); bp.connect(out); bp.connect(d).connect(fb).connect(d); fb.connect(out); out.gain.value = 2.8; return { in: inp, out }; });
-      path('ghost', () => pitch(1.12, () => { const hp = ctx.createBiquadFilter(), tr = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 280; tr.gain.value = 0.75; lfo(4.5, 0.25, tr.gain); const r = reverb(4, 1.8, 0.85); hp.connect(tr).connect(r.in); return { in: hp, out: r.out }; }));
+      path('robot', () => { const inp = ctx.createGain(), rm = ctx.createGain(), out = ctx.createGain(), d = ctx.createDelay(0.1), fb = ctx.createGain(), bp = ctx.createBiquadFilter(); rm.gain.value = 0; lfo(60, 1, rm.gain); d.delayTime.value = 0.009; fb.gain.value = 0.55; bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.6; inp.connect(rm).connect(bp); bp.connect(out); bp.connect(d).connect(fb).connect(d); fb.connect(out); out.gain.value = 5; return { in: inp, out }; });
+      path('ghost', () => pitch(1.12, () => { const hp = ctx.createBiquadFilter(), tr = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 280; tr.gain.value = 0.75; lfo(4.5, 0.25, tr.gain); const r = reverb(4, 1.8, 0.85), up = ctx.createGain(); up.gain.value = 3.6; hp.connect(tr).connect(r.in); r.out.connect(up); return { in: hp, out: up }; }));
+      // The soft ones: dreamy without echoes (no repeats you can hear, only warmth, closeness and shimmer).
+      const room = (wet) => reverb(0.6, 4, wet); // a small soft room, too short to echo
+      const soften = (inp, hs, lsGain, cut) => {
+        const ls = ctx.createBiquadFilter(), hsF = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor();
+        ls.type = 'lowshelf'; ls.frequency.value = 200; ls.gain.value = lsGain;
+        hsF.type = 'highshelf'; hsF.frequency.value = 4200; hsF.gain.value = hs;
+        lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = 0.5;
+        comp.threshold.value = -26; comp.knee.value = 14; comp.ratio.value = 2.2; comp.attack.value = 0.03; comp.release.value = 0.25;
+        inp.connect(ls).connect(hsF).connect(lp).connect(comp); return comp;
+      };
+      const chorus = (inp, out, mix, base, depth, rate) => {
+        for (const [r, ph] of [[rate, 0], [rate * 1.37, 1]]) {
+          const d = ctx.createDelay(0.1), g = ctx.createGain(); d.delayTime.value = base + ph * 0.006;
+          lfo(r, depth, d.delayTime); g.gain.value = mix / 2; inp.connect(d).connect(g).connect(out);
+        }
+      };
+      path('velvet', () => { const inp = ctx.createGain(), out = ctx.createGain(), c = soften(inp, -6, 4, 7000), r = room(0.12); c.connect(r.in); r.out.connect(out); out.gain.value = 1.15; return { in: inp, out }; });
+      path('pillow', () => { const inp = ctx.createGain(), out = ctx.createGain(), c = soften(inp, -9, 6, 4800); c.connect(out); out.gain.value = 1.3; return { in: inp, out }; });
+      path('glow', () => {
+        const inp = ctx.createGain(), mid = ctx.createGain(), out = ctx.createGain(), c = soften(inp, -3, 3, 9000);
+        c.connect(mid); chorus(c, mid, 0.5, 0.018, 0.0025, 0.35);
+        const air = ctx.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 9000; air.gain.value = 3;
+        const r = reverb(1.1, 3.5, 0.18); mid.connect(air).connect(r.in); r.out.connect(out); out.gain.value = 1.05; return { in: inp, out };
+      });
+      path('haze', () => {
+        const inp = ctx.createGain(), mid = ctx.createGain(), out = ctx.createGain(), c = soften(inp, -8, 4, 3800);
+        // a slow, gentle sway in pitch (like drifting off), plus a wide soft chorus
+        const sway = ctx.createDelay(0.1); sway.delayTime.value = 0.02; lfo(0.25, 0.004, sway.delayTime);
+        c.connect(sway).connect(mid); chorus(c, mid, 0.6, 0.025, 0.004, 0.2);
+        const r = reverb(1.4, 3.2, 0.2); mid.connect(r.in); r.out.connect(out); out.gain.value = 1.1; return { in: inp, out };
+      });
       // Music sits under the voice and dips while he speaks.
       this.musicBus = ctx.createGain(); this.musicBus.gain.value = 0; this.musicBus.connect(this.master);
       this.musicLevel = Number(localStorage.getItem('st_musicvol') || 30) / 100;
