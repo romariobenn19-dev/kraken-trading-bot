@@ -528,6 +528,8 @@ async function loadPublished() {
 // Script format: "# Title", an optional line about it, paragraphs separated by blank lines, and markers on
 // their own lines between paragraphs: [music: cosy] [sound: rain] [voice: dream] ... [voice: off].
 // {her} and {him} become your names, {dog} her dog's.
+// [poem] (or [lines]) on its own line keeps every line as written and steps through them one at a time;
+// [poem] also marks the rhyme at the end of each line.
 const ALIAS = { dreamy: 'dream', echo: 'dream', cave: 'hall', radio: 'phone', deep: 'giant', tiny: 'fairy', stop: 'off', none: 'off' };
 function parseScript(text) {
   const her = names.listener || 'my love', him = names.reader || 'me', dog = names.dog || 'your pup';
@@ -538,10 +540,12 @@ function parseScript(text) {
   while (i < lines.length && !lines[i].trim()) i++;
   if (/^#\s+/.test(lines[i] || '')) { title = lines[i].replace(/^#\s+/, '').trim(); i++; if (lines[i] && lines[i].trim() && !/^\[/.test(lines[i].trim())) { about = lines[i].trim(); i++; } }
   const items = [];
-  let para = [];
-  const flush = () => { if (para.length) { items.push({ kind: 'para', text: para.join(' ') }); para = []; } };
+  let para = [], style = '';
+  const flush = () => { if (para.length) { items.push({ kind: 'para', text: para.join(style ? '\n' : ' '), lines: style ? para.slice() : [para.join(' ')] }); para = []; } };
   for (; i < lines.length; i++) {
     const l = lines[i].trim();
+    const st = /^\[\s*(poem|lines)\s*\]$/i.exec(l);
+    if (st) { flush(); style = st[1].toLowerCase(); continue; }
     const m = /^\[\s*(music|sound|voice)\s*:\s*([a-z ]+?)\s*\]$/i.exec(l) || (/^\[\s*\/\s*voice\s*\]$/i.test(l) ? [l, 'voice', 'off'] : null);
     if (m) {
       flush();
@@ -552,21 +556,37 @@ function parseScript(text) {
     else para.push(l);
   }
   flush();
-  return { title, about, items, words: items.filter((x) => x.kind === 'para').map((x) => x.text).join('\n\n') };
+  return { title, about, items, style, words: items.filter((x) => x.kind === 'para').map((x) => x.text).join('\n\n') };
 }
-const tp = { script: null, cur: -1, times: [], size: Number(store.get('st_tpsize')) || 26 };
+const tp = { script: null, cur: -1, line: 0, times: [], cuts: [], verseStart: 0, size: Number(store.get('st_tpsize')) || 26 };
 const tpParas = () => tp.script.items.map((x, i) => (x.kind === 'para' ? i : -1)).filter((i) => i >= 0);
 function tpRender() {
   const box = $('prompter');
   box.innerHTML = '';
   box.style.fontSize = `${tp.size}px`;
   if (!tp.script) return;
-  const paras = tpParas();
+  const paras = tpParas(), style = tp.script.style;
+  if (style) {
+    const tip = document.createElement('div'); tip.className = 'tp-tip';
+    tip.textContent = style === 'poem'
+      ? 'Reading a poem: one line per breath, no rushing. Let the gold word at the end of each line land softly (that\'s the rhyme). A little pause after every line, a longer one between verses. Tap after each line.'
+      : 'One line at a time: read it, breathe, tap for the next.';
+    box.append(tip);
+  }
   tp.script.items.forEach((it, i) => {
     const el = document.createElement('div');
     if (it.kind === 'para') {
-      el.className = 'tp-p' + (i === paras[tp.cur] ? ' now' : paras.indexOf(i) >= 0 && paras.indexOf(i) < tp.cur ? ' past' : '');
-      el.textContent = it.text;
+      const isNow = i === paras[tp.cur];
+      el.className = 'tp-p' + (style ? ' verse' : '') + (isNow ? ' now' : paras.indexOf(i) >= 0 && paras.indexOf(i) < tp.cur ? ' past' : '');
+      if (!style) el.textContent = it.text;
+      else it.lines.forEach((ln, k) => {
+        const row = document.createElement('div');
+        row.className = 'tp-l' + (isNow ? (k === tp.line ? ' on' : k < tp.line ? ' read' : '') : '');
+        const m = style === 'poem' ? /^(.*?)([\p{L}\p{N}'’-]+)([^\p{L}\p{N}]*)$/u.exec(ln) : null;
+        if (m) { const rh = document.createElement('span'); rh.className = 'rh'; rh.textContent = m[2]; row.append(m[1], rh, m[3]); }
+        else row.textContent = ln;
+        el.append(row);
+      });
     } else {
       el.className = 'tp-cue';
       el.textContent = it.type === 'music' ? (it.value === 'off' ? '🔇 music stops' : `🎵 ${Stage.MOODS[it.value]}`) : it.type === 'sfx' ? Stage.SFX[it.value] : it.value === 'off' ? '🎭 voice back to normal' : `🎭 ${Stage.VOICE[it.value]}`;
@@ -574,7 +594,7 @@ function tpRender() {
     }
     box.append(el);
   });
-  const now = box.querySelector('.tp-p.now');
+  const now = box.querySelector('.tp-l.on') || box.querySelector('.tp-p.now');
   if (now) box.scrollTo({ top: now.offsetTop - box.clientHeight * 0.3, behavior: 'smooth' });
 }
 /** Give every marker between the current paragraph and the next one the time t. */
@@ -585,18 +605,42 @@ function tpStamp(t, uptoParaIdx) {
 function tpAdvance() {
   if (!tp.script || !rec || rec.state !== 'recording') return;
   const paras = tpParas();
+  if (tp.script.style && tp.cur >= 0 && tp.line < tp.script.items[paras[tp.cur]].lines.length - 1) { tp.line++; tpRender(); return; }
   if (tp.cur >= paras.length - 1) return;
   tpStamp(elapsed() / 1000, tp.cur + 1);
-  tp.cur++; tpRender();
+  tp.cur++; tp.line = 0; tp.verseStart = elapsed() / 1000; tpRender();
 }
 $('prompter').onclick = tpAdvance;
 $('prompter').onkeydown = (e) => { if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); tpAdvance(); } };
 $('tpBack').onclick = () => {
-  if (!tp.script || tp.cur <= 0) return;
+  if (!tp.script) return;
+  if (tp.script.style && tp.line > 0) { tp.line--; tpRender(); return; }
+  if (tp.cur <= 0) return;
   const paras = tpParas();
   for (let i = paras[tp.cur - 1] + 1; i < paras[tp.cur]; i++) tp.times[i] = null; // those markers get placed again
-  tp.cur--; tpRender();
+  tp.cur--; tp.line = 0; tpRender();
 };
+// A slip while reading: cut what's been read of this verse (or paragraph) and go again from its top.
+// The cut is taken out of the recording when you stop; music and effects stay in time.
+$('tpRedo').onclick = () => {
+  if (!tp.script || !rec || rec.state === 'inactive' || tp.cur < 0) { toast('This works while you are recording from a script.'); return; }
+  const t = elapsed() / 1000;
+  if (t - tp.verseStart < 0.4) return;
+  tp.cuts.push([tp.verseStart, t]); tp.verseStart = t; tp.line = 0;
+  if (rec.state === 'paused') $('pauseBtn').onclick(); // carry straight on
+  tpRender();
+  const box = $('prompter'); box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash');
+  toast(`✂️ Cut. Take a breath, then read ${tp.script.style === 'poem' ? 'this verse' : 'this part'} again from the top.`, 3500);
+  box.focus();
+};
+/** Recording time -> time in the finished recording, once the retakes are cut out. */
+const afterCuts = (cuts) => (t) => { let d = 0; for (const [a, b] of cuts) { if (t >= b) d += b - a; else if (t > a) d += t - a; } return Math.round((t - d) * 10) / 10; };
+function tpLabels() {
+  const st = tp.script && tp.script.style;
+  $('tpBack').textContent = st ? '◂ Back a line' : '◂ Back a paragraph';
+  $('tpHint').textContent = st ? 'Tap the text after each line. Slipped up? Tap ↺ and read the verse again; the slip is cut out.' : 'Tap the text when you finish a paragraph. Slipped up? Tap ↺ and read it again; the slip is cut out.';
+  $('tpRedo').textContent = st === 'poem' ? '↺ Read this verse again' : '↺ Read this part again';
+}
 $('tpBigger').onclick = () => { tp.size = Math.min(44, tp.size + 2); store.set('st_tpsize', String(tp.size)); tpRender(); };
 $('tpSmaller').onclick = () => { tp.size = Math.max(16, tp.size - 2); store.set('st_tpsize', String(tp.size)); tpRender(); };
 /** The markers reached while recording -> music, sound and voice cues. */
@@ -634,7 +678,7 @@ async function loadScripts() {
   if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
 }
 async function useScript(text) {
-  tp.script = parseScript(text); tp.cur = -1; tp.times = [];
+  tp.script = parseScript(text); tp.cur = -1; tp.line = 0; tp.times = []; tp.cuts = []; tpLabels();
   if (tp.script.title) $('sTitle').value = tp.script.title;
   $('sWords').value = tp.script.words;
   $('prompter').classList.remove('hidden'); $('tpRow').classList.remove('hidden'); $('scriptPasteBox').classList.add('hidden');
@@ -672,12 +716,21 @@ $('recBtn').onclick = async () => {
   rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 128000 });
   chunks = []; recPaused = 0; recStart = Date.now();
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-  rec.onstop = () => {
+  rec.onstop = async () => {
     stream.getTracks().forEach((t) => t.stop()); stopMeter();
     recDur = elapsed() / 1000; recBlob = new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' });
+    if (tp.script) tpStamp(recDur, tp.cur + 1); // markers after the last paragraph read (e.g. "music stops") land at the end
+    if (tp.script && tp.cuts.length && window.Enhance && Enhance.splice) {
+      $('pubMsg').textContent = `✂️ Taking out ${tp.cuts.length} retake${tp.cuts.length > 1 ? 's' : ''}…`;
+      try {
+        const map = afterCuts(tp.cuts);
+        recBlob = await Enhance.splice(recBlob, tp.cuts);
+        tp.times = tp.times.map((t) => (t == null ? t : map(t))); recDur = map(recDur);
+        toast(`✂️ ${tp.cuts.length} slip${tp.cuts.length > 1 ? 's' : ''} cut out`, 3500);
+      } catch (e) { toast(`Couldn't cut the retakes out (${e.message}); the full take is kept.`, 6000); }
+      $('pubMsg').textContent = ''; tp.cuts = [];
+    }
     if (tp.script) {
-      // Markers right after the last paragraph read (e.g. "music stops") land at the end.
-      tpStamp(recDur, tp.cur + 1);
       recCues = tpCues(recDur);
       if (recCues.length) toast(`${recCues.length} music, sound and voice moments placed for you ✨`, 4500);
     } else recCues = [];
@@ -687,7 +740,7 @@ $('recBtn').onclick = async () => {
     $('recBtn').classList.remove('hidden', 'live'); $('recBtn').disabled = true; $('pauseBtn').classList.add('hidden'); $('stopBtn').classList.add('hidden');
   };
   rec.start(1000);
-  if (tp.script) { tp.cur = -1; tp.times = []; tpStamp(0, 0); tp.cur = 0; tpRender(); $('prompter').focus(); }
+  if (tp.script) { tp.cur = -1; tp.line = 0; tp.times = []; tp.cuts = []; tp.verseStart = 0; tpStamp(0, 0); tp.cur = 0; tpRender(); $('prompter').focus(); }
   $('recBtn').classList.add('hidden'); $('pauseBtn').classList.remove('hidden'); $('stopBtn').classList.remove('hidden');
   $('pauseBtn').textContent = 'Pause'; $('afterRec').classList.add('hidden'); $('preview').classList.add('hidden');
   clearInterval(recTimer); recTimer = setInterval(() => { $('recTime').textContent = fmt(elapsed() / 1000); }, 250);
@@ -702,7 +755,7 @@ $('stopBtn').onclick = () => { if (rec && rec.state !== 'inactive') { if (rec.st
 $('redoBtn').onclick = () => {
   if (!confirm('Record this one again from the start? (The take you have now stays in your Drafts.)')) return;
   draftId = null; recBlob = null; recCues = []; $('preview').classList.add('hidden'); $('afterRec').classList.add('hidden'); $('recBtn').disabled = false; $('recTime').textContent = '0:00';
-  if (tp.script) { tp.cur = -1; tp.times = []; tpRender(); }
+  if (tp.script) { tp.cur = -1; tp.line = 0; tp.times = []; tp.cuts = []; tpRender(); }
 };
 function startMeter(stream) {
   const ac = new (window.AudioContext || window.webkitAudioContext)();

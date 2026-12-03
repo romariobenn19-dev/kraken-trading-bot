@@ -8,6 +8,8 @@ your laptop is off.
   from the lock screen), rain / fireplace / waves under your voice, read-along words, send a heart.
 - **Your side (the studio):** record in the app (pause as often as you like, listen back, record again)
   or upload a recording, add a title and a little note, publish. You see her hearts.
+  Reading from a script: tap the text as you go (poems step one line at a time, with the rhymes in gold);
+  slipped up? Tap **↺ Read this verse again** and the slip is cut out of the recording when you finish.
 - **Music & effects:** on any published story, tap **✨ Music & effects**, play it back, and at the right
   moments tap 🎵 *Music from here* (moods made live: sleepy, romantic, cosy, magical, mystery, adventure,
   or your own songs), 🎭 *Voice effect from here* (giant, fairy, big hall, dreamy echo, phone/radio, close

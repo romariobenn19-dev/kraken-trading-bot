@@ -42,6 +42,8 @@
     process(inputs, outputs, params) {
       const inp = inputs[0][0], out = outputs[0][0];
       if (!out) return true;
+      // Unplugged: once what's left in the line has played out, just send silence (saves the phone's CPU).
+      if (!inp) { this.idle = (this.idle || 0) + out.length; if (this.idle > this.buf.length) { for (const ch of outputs[0]) ch.fill(0); return true; } } else this.idle = 0;
       const ratio = params.ratio[0], n = this.buf.length, win = this.win;
       for (let i = 0; i < out.length; i++) {
         this.buf[this.w] = inp ? inp[i] : 0;
@@ -89,7 +91,10 @@
         if (!Stage.worklet) Stage.worklet = ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([PITCH_WORKLET], { type: 'text/javascript' })));
         await Stage.worklet; this.pitchOk = true;
       } catch { this.pitchOk = false; }
-      this.master = ctx.createGain(); this.master.connect(ctx.destination);
+      this.master = ctx.createGain();
+      // A safety limiter at the very end, so voice + music + effects can never clip (that crackles).
+      const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15;
+      this.master.connect(lim).connect(ctx.destination);
       this.src = ctx.createMediaElementSource(this.el);
       // Voice: a dry path plus one path per effect; only the active one is turned up.
       this.voiceOut = ctx.createGain();
@@ -103,9 +108,13 @@
       const gritHp = ctx.createBiquadFilter(); gritHp.type = 'highpass'; gritHp.frequency.value = 1500;
       this.toneGrit = ctx.createGain(); this.toneGrit.gain.value = 0;
       this.voiceOut.connect(low).connect(pres).connect(high).connect(this.master);
-      high.connect(gritHp).connect(grit).connect(this.toneGrit).connect(this.master);
+      gritHp.connect(grit).connect(this.toneGrit).connect(this.master);
+      this.gritIn = gritHp; this.gritOn = false; // only wired in when "crisper" asks for it
       this.paths = {};
-      const path = (name, build) => { const g = ctx.createGain(); g.gain.value = name === 'none' ? 1 : 0; const out = build(); this.src.connect(out.in); out.out.connect(g); g.connect(this.voiceOut); this.paths[name] = g; };
+      // Each effect is only fed while it's in use: a phone can't run all of them at once without the
+      // sound breaking up (reverbs and pitch shifters are heavy), so idle ones are unplugged.
+      this.pathIn = {};
+      const path = (name, build) => { const g = ctx.createGain(); g.gain.value = name === 'none' ? 1 : 0; const out = build(); out.out.connect(g); this.paths[name] = g; this.pathIn[name] = out.in; if (name === 'none') this.plug(name, true); };
       // His natural voice, polished warm: no rumble, close-mic fullness, harshness softened, a silky top,
       // slow-attack levelling (so consonants and breaths aren't snapped forward).
       path('none', () => {
@@ -189,7 +198,9 @@
       this.toneHigh.gain.setTargetAtTime(v2 < 0 ? v2 * 12 : v2 * 7, now, k);
       this.tonePres.gain.setTargetAtTime(v2 < 0 ? v2 * 6 : v2 * 6, now, k);
       this.toneLow.gain.setTargetAtTime(v2 < 0 ? -v2 * 3 : -v2 * 2.5, now, k);
-      this.toneGrit.gain.setTargetAtTime(v2 > 0.3 ? (v2 - 0.3) * 0.5 : 0, now, k);
+      const gritOn = v2 > 0.3;
+      if (gritOn !== this.gritOn) { if (gritOn) this.toneHigh.connect(this.gritIn); else { try { this.toneHigh.disconnect(this.gritIn); } catch { /* */ } } this.gritOn = gritOn; }
+      this.toneGrit.gain.setTargetAtTime(gritOn ? (v2 - 0.3) * 0.5 : 0, now, k);
     }
     /** polish: false for recordings already enhanced on the phone (so they aren't treated twice). */
     setCues(cues, polish = true) {
@@ -250,12 +261,24 @@
         this.musicBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
       }
     }
+    plug(name, on) {
+      this.plugged = this.plugged || {};
+      if (!!this.plugged[name] === on || !this.pathIn[name]) return;
+      // Both ends: a path still wired to the speakers keeps being worked on even when silent.
+      if (on) { this.src.connect(this.pathIn[name]); this.paths[name].connect(this.voiceOut); }
+      else { try { this.src.disconnect(this.pathIn[name]); this.paths[name].disconnect(); } catch { /* not connected */ } }
+      this.plugged[name] = on;
+    }
     setVoice(fx, secs, amt = 1) {
       const now = this.ctx.currentTime, plain = this.polish === false ? 'raw' : 'none', on = fx === 'none' ? plain : fx;
       // A partial effect is mixed with his plain voice.
       const a = on === plain ? 1 : Math.max(0, Math.min(1, amt));
-      for (const [name, g] of Object.entries(this.paths)) g.gain.setTargetAtTime(name === on ? a : name === plain ? 1 - a : 0, now, secs / 3);
+      const want = (name) => (name === on ? a : name === plain ? 1 - a : 0);
+      for (const [name, g] of Object.entries(this.paths)) { if (want(name) > 0) this.plug(name, true); g.gain.setTargetAtTime(want(name), now, secs / 3); }
       this.voiceNow = fx; this.amtNow = amt;
+      // Unplug the ones now silent once they've faded (and their echoes have died away).
+      clearTimeout(this.unplugTimer);
+      this.unplugTimer = setTimeout(() => { for (const name of Object.keys(this.paths)) if (want(name) === 0 && this.voiceNow === fx && this.amtNow === amt) this.plug(name, false); }, secs * 1000 + 300);
     }
 
     // ---- Music --------------------------------------------------------------------------------
@@ -305,7 +328,7 @@
         [[86, 1], [84, 0.5], [82, 0.5], [81, 1]],
         [[79, 1], [81, 0.5], [79, 0.5], [77, 1]],
       ];
-      const live = [];
+      const live = new Set();
       const human = () => (Math.random() - 0.5) * 0.03;
       // A music-box tine: bright attack, a few metallic overtones, a long soft ring.
       const tine = (n, at, v, pan = 0) => {
@@ -316,7 +339,7 @@
           o.type = 'sine'; o.frequency.value = f * mul; o.detune.value = (Math.random() - 0.5) * 6;
           a.gain.value = amp;
           if (mul > 2.1) { a.gain.setValueAtTime(amp, at); a.gain.exponentialRampToValueAtTime(0.0001, at + 0.5); } // overtones fade fast
-          o.connect(a).connect(g); o.start(at); o.stop(at + 2.9); live.push(o);
+          o.connect(a).connect(g); o.start(at); o.stop(at + 2.9); live.add(o); o.onended = () => { live.delete(o); o.disconnect(); };
         }
         if (p) { p.pan.value = pan; g.connect(p).connect(out); } else g.connect(out);
       };
@@ -327,7 +350,7 @@
           o.type = n < 45 ? 'triangle' : 'sine'; o.frequency.value = hz(n);
           const v = n < 45 ? 0.05 : 0.022;
           g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + BAR * 0.4); g.gain.linearRampToValueAtTime(0, at + BAR * 1.15);
-          o.connect(g).connect(out); o.start(at); o.stop(at + BAR * 1.2); live.push(o);
+          o.connect(g).connect(out); o.start(at); o.stop(at + BAR * 1.2); live.add(o); o.onended = () => { live.delete(o); o.disconnect(); };
         }
       };
       let bar = 0, next = ctx.currentTime + 0.3, alive = true, lastTw = 0;

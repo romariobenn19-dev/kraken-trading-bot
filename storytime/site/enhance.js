@@ -211,5 +211,20 @@
     onStep('Done', 1);
     return { blob: out, report: { before: Math.round(before), after: -16, seconds: x.length / RATE } };
   }
-  window.Enhance = { run, _denoiseAI: (x) => denoiseAI(x) };
+  /** Cut stretches ([from, to] seconds) out of a recording, with short fades so the joins are seamless. */
+  async function splice(blob, cuts) {
+    const x = await decode(blob), F = Math.round(0.03 * RATE);
+    const keep = []; let at = 0;
+    for (const [a, b] of cuts.slice().sort((p, q) => p[0] - q[0])) { const s0 = Math.round(a * RATE), s1 = Math.round(b * RATE); if (s0 > at) keep.push([at, Math.min(s0, x.length)]); at = Math.max(at, s1); }
+    if (at < x.length) keep.push([at, x.length]);
+    const out = new Float32Array(keep.reduce((n, [a, b]) => n + Math.max(0, b - a), 0));
+    let o = 0;
+    keep.forEach(([a, b], k) => {
+      const part = x.subarray(a, b), n = part.length; out.set(part, o);
+      for (let i = 0; i < Math.min(F, n); i++) { const g = i / F; if (k > 0) out[o + i] *= g; if (k < keep.length - 1) out[o + n - 1 - i] *= g; }
+      o += n;
+    });
+    return save(out);
+  }
+  window.Enhance = { run, splice, _denoiseAI: (x) => denoiseAI(x) };
 })();
