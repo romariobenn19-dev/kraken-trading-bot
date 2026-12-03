@@ -439,6 +439,7 @@ function mediaSession(s) {
 }
 
 // ---- Studio (his side): record, then publish -------------------------------------------------------
+const ENH_VER = 2; // bump when Enhance voice changes, so saved drafts are re-enhanced
 let recCues = [], draftId = null, enhancedCache = null; // draftId: the draft (on this phone) the open recording is saved as
 let rec = null, chunks = [], recStart = 0, recPaused = 0, pausedAt = 0, recTimer = null, recBlob = null, recDur = 0, analyser = null, meterRaf = 0;
 $('readerBtn').onclick = () => { show('studio'); location.hash = 'studio'; openStudio(); };
@@ -797,7 +798,7 @@ async function saveDraft(quiet) {
   if (!recBlob) return;
   if (!draftId) draftId = `d${Date.now().toString(36)}`;
   const d = { id: draftId, title: $('sTitle').value.trim(), note: $('sNote').value.trim(), words: $('sWords').value.trim(), cues: recCues || [], duration: recDur || 0,
-    blob: recBlob, enhanced: enhancedCache && enhancedCache.src === recBlob ? enhancedCache.blob : null, saved: Date.now() };
+    blob: recBlob, enhanced: enhancedCache && enhancedCache.src === recBlob ? enhancedCache.blob : null, enhVer: ENH_VER, saved: Date.now() };
   try {
     await saved.put('drafts', draftId, d);
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -816,7 +817,7 @@ async function loadDrafts() {
     const row = document.createElement('div'); row.className = 'pub draft' + (d.id === draftId ? ' open' : '');
     const t = document.createElement('span'); t.textContent = d.title || 'Untitled recording';
     const m = document.createElement('span'); m.className = 'h';
-    m.textContent = `${new Date(d.saved).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}${d.duration ? ` · ${fmt(d.duration)}` : ''}${d.enhanced ? ' · ✨' : ''}${d.id === draftId ? ' · open now' : ''}`;
+    m.textContent = `${new Date(d.saved).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}${d.duration ? ` · ${fmt(d.duration)}` : ''}${d.enhanced && d.enhVer === ENH_VER ? ' · ✨' : ''}${d.id === draftId ? ' · open now' : ''}`;
     const open = document.createElement('button'); open.className = 'ghost'; open.textContent = 'Open';
     open.onclick = () => openDraft(d);
     const del = document.createElement('button'); del.className = 'ghost'; del.textContent = 'Delete';
@@ -833,7 +834,8 @@ async function openDraft(d) {
   if (rec && rec.state !== 'inactive') { toast('Finish the recording first.'); return; }
   if (recBlob && draftId !== d.id) await saveDraft(true); // what's open now stays safe
   draftId = d.id; recBlob = d.blob; recCues = d.cues || []; recDur = d.duration || 0;
-  enhancedCache = d.enhanced ? { src: recBlob, blob: d.enhanced, enhanced: true } : null;
+  // An enhancement made by an older version of Enhance voice is redone with the current one.
+  enhancedCache = d.enhanced && d.enhVer === ENH_VER ? { src: recBlob, blob: d.enhanced, enhanced: true } : null;
   $('sTitle').value = d.title || ''; $('sNote').value = d.note || ''; $('sWords').value = d.words || '';
   $('preview').src = URL.createObjectURL(recBlob); $('preview').classList.remove('hidden'); $('afterRec').classList.remove('hidden');
   $('recBtn').disabled = true; $('recTime').textContent = fmt(recDur); $('pubMsg').textContent = '';
