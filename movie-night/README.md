@@ -162,6 +162,15 @@ Click **Check for updates** in the app. If there's a new version, it installs it
 
 ---
 
+## Save a movie on her device (for weak Wi-Fi)
+
+On her side, each movie has a **⬇** button. She picks a quality (it shows the size), and the movie is saved in her browser ahead of time. When you watch it together, it plays from her device: the connection only carries the play / pause / skip sync, reactions and chat (a few kilobytes), so her Wi-Fi dropping can't make it buffer or go blurry.
+
+- Save it some time before movie night: the laptop has to be on, and Movie Night open on her side (the screen stays on by itself). If it closes, it carries on from where it stopped next time.
+- It pauses by itself while you're streaming a different film, so it never competes with what you're watching.
+- About 1.5-2.5 GB per film at 1080p, 1-1.3 GB at 720p. Remove it from the same **⬇** button afterwards.
+- Needs her https:// link (the secure one), which she already uses.
+
 ## What her connection can handle
 
 Her speed test showed **7.75 Mbps**. Your 42 Mbps upload is plenty.

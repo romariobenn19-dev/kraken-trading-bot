@@ -176,6 +176,17 @@ function tileActions(mv) {
   fav.textContent = fstate.favorites[mv.id] ? '♥' : '♡';
   fav.onclick = (e) => { e.stopPropagation(); send({ t: 'fav', movieId: mv.id, on: !fstate.favorites[mv.id] }); };
   box.appendChild(fav);
+  if (!isHost && typeof Downloads !== 'undefined' && !mv.converting && !mv.partial) {
+    // Save it on this device, so the film plays from here and the internet only carries the sync.
+    const dl = document.createElement('span');
+    dl.className = `tile-act ${(Downloads.info(mv.id) || {}).done ? 'on' : ''}`;
+    dl.setAttribute('role', 'button');
+    dl.dataset.dl = mv.id;
+    dl.title = 'Save to this device';
+    dl.textContent = dlBadge(mv);
+    dl.onclick = (e) => { e.stopPropagation(); openDlSheet(mv); };
+    box.appendChild(dl);
+  }
   if (isHost) {
     const cc = document.createElement('span');
     cc.className = 'tile-act';

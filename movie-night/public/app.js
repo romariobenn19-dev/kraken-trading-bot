@@ -436,11 +436,15 @@ async function openMovie(id) {
   const base = `/library/${encodeURIComponent(mv.id)}/`;
   setPlayerError(null);
   mediaErrors = 0;
-  const useHevc = mv.hevc && !hevcFailed && await hevcSupport;
+  // Saved on this device? Play it from here: the internet then only carries the sync.
+  const local = typeof Downloads !== 'undefined' && Downloads.ready(mv.id);
+  const useHevc = local ? Downloads.isHevc(Downloads.info(mv.id).codec) : mv.hevc && !hevcFailed && await hevcSupport;
   usingHevc = !!useHevc;
-  if (!useHevc && !mv.avc) { setPlayerError('needs-hevc'); showChrome(); return; }
+  playingLocal = !!local;
+  if (!local && !useHevc && !mv.avc) { setPlayerError('needs-hevc'); showChrome(); return; }
   if (id !== openId) return;
-  const src = base + (useHevc ? mv.hevc : mv.avc || mv.hevc);
+  const src = local ? Downloads.src(mv.id) : base + (useHevc ? mv.hevc : mv.avc || mv.hevc);
+  if (local) toast('▶ Playing from this device: your internet only keeps you in sync 💛', 4500);
   const startPosition = state ? expectedPos() : 0;
 
   $('quality').classList.add('hidden');
@@ -518,6 +522,7 @@ const noHevcUntil = Number(store.get('mn_nohevc_until')) || 0;
 if (store.get('mn_nohevc') === '1') store.set('mn_nohevc', ''); // older versions remembered it forever
 let hevcFailed = Date.now() < noHevcUntil;
 let usingHevc = false;
+let playingLocal = false; // playing a copy saved on this device
 function hevcGaveUp() {
   hevcFailed = true;
   usingHevc = false;

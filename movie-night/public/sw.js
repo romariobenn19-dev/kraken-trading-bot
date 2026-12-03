@@ -1,6 +1,7 @@
-/* Movie Night service worker: makes the app installable and shows a friendly
- * page when the laptop running Movie Night is switched off. Movies are never cached. */
-const CACHE = 'movie-night-shell-v2';
+/* Movie Night service worker: makes the app installable, shows a friendly page when the laptop
+ * running Movie Night is switched off, and plays movies saved on this device (downloads.js keeps
+ * them in caches called "mn-dl-<movie id>", under /offline/<id>/... addresses). */
+const CACHE = 'movie-night-shell-v3';
 const SHELL = ['/offline.html', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -9,11 +10,18 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    // Old app shells only: never the movies saved on this device.
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('movie-night-shell-') && k !== CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  // A movie saved on this device: straight from storage (or from the laptop if a piece is missing).
+  if (url.origin === location.origin && url.pathname.startsWith('/offline/')) {
+    e.respondWith(caches.match(url.pathname).then((r) => r || fetch(url.pathname.replace('/offline/', '/library/'), { credentials: 'same-origin' })));
+    return;
+  }
   // Only page loads get a fallback; everything else (video, sync, API) goes straight to the network.
   if (e.request.mode !== 'navigate') return;
   e.respondWith(fetch(e.request).catch(() => caches.match('/offline.html')));
