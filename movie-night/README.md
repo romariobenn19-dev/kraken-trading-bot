@@ -168,7 +168,7 @@ On her side, each movie has a **⬇** button. She picks a quality (it shows the 
 
 - Save it some time before movie night: the laptop has to be on, and Movie Night open on her side (the screen stays on by itself). If it closes, it carries on from where it stopped next time.
 - It pauses by itself while you're streaming a different film, so it never competes with what you're watching.
-- About 1.5-2.5 GB per film at 1080p, 1-1.3 GB at 720p. Remove it from the same **⬇** button afterwards.
+- For a 2-hour film: about 4.5 GB at 1080p and 2.3 GB at 720p in H.264 (her HP laptop), roughly a third less in HEVC. Each option shows its size. Remove it from the same **⬇** button afterwards.
 - Needs her https:// link (the secure one), which she already uses.
 
 ## What her connection can handle
