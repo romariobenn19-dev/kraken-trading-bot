@@ -181,3 +181,5 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 
 .check-row { display: flex; gap: 8px; align-items: flex-start; text-align: left; font-size: 14px; margin: 6px 0; color: var(--text); }
 .check-row input { width: auto; margin: 3px 0 0; }
+
+.ghost.wide { display: block; width: 100%; margin: 4px 0 8px; }
