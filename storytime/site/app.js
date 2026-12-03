@@ -78,20 +78,20 @@ function fromFiles(files) {
   }).sort((a, b) => b.added - a.added);
   const music = files.filter((f) => f.folder === 'Music' && isAudio(f)).map((f) => ({ id: f.id, title: base(f.name) }));
   const scripts = data.filter((f) => /^script-.*\.txt$/i.test(f.name) && f.text).map((f) => ({ id: f.id, text: f.text, title: (/^#\s+(.+)$/m.exec(f.text) || [0, f.name.replace(/^script-|\.txt$/g, '')])[1] }));
-  return { stories: out, music, scripts, reader: settings.reader || '', listener: settings.listener || '' };
+  return { stories: out, music, scripts, reader: settings.reader || '', listener: settings.listener || '', dog: settings.dog || '' };
 }
 
 // ---- Saved on this device (IndexedDB) ---------------------------------------------------------
 const db = new Promise((ok, no) => {
-  const r = indexedDB.open('storytime', 1);
-  r.onupgradeneeded = () => { r.result.createObjectStore('audio'); r.result.createObjectStore('covers'); };
+  const r = indexedDB.open('storytime', 2);
+  r.onupgradeneeded = () => { for (const n of ['audio', 'covers', 'drafts']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); };
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
 });
 async function idb(storeName, mode, fn) {
   const d = await db;
   return new Promise((ok, no) => { const tx = d.transaction(storeName, mode); const req = fn(tx.objectStore(storeName)); tx.oncomplete = () => ok(req && req.result); tx.onerror = () => no(tx.error); });
 }
-const saved = { get: (s, k) => idb(s, 'readonly', (o) => o.get(k)), put: (s, k, v) => idb(s, 'readwrite', (o) => o.put(v, k)), del: (s, k) => idb(s, 'readwrite', (o) => o.delete(k)), keys: (s) => idb(s, 'readonly', (o) => o.getAllKeys()) };
+const saved = { get: (s, k) => idb(s, 'readonly', (o) => o.get(k)), put: (s, k, v) => idb(s, 'readwrite', (o) => o.put(v, k)), del: (s, k) => idb(s, 'readwrite', (o) => o.delete(k)), keys: (s) => idb(s, 'readonly', (o) => o.getAllKeys()), all: (s) => idb(s, 'readonly', (o) => o.getAll()) };
 
 /** A whole file from his Drive, in pieces (Apps Script sends each piece as text). */
 async function fetchFile(id, action, onProgress) {
@@ -111,7 +111,7 @@ async function fetchFile(id, action, onProgress) {
 // ---- Stories --------------------------------------------------------------------------------
 let stories = [];
 try { stories = JSON.parse(store.get('st_list') || '[]'); } catch { stories = []; }
-let names = { reader: store.get('st_reader') || '', listener: store.get('st_listener') || '' };
+let names = { reader: store.get('st_reader') || '', listener: store.get('st_listener') || '', dog: store.get('st_dog') || '' };
 const downloading = new Map(); // id -> Promise<Blob>
 let have = new Set();
 
@@ -190,8 +190,8 @@ async function refresh(quiet) {
     const j = await loadFiles();
     const before = new Set(stories.map((s) => s.id));
     stories = j.stories || [];
-    names = { reader: j.reader || '', listener: j.listener || '' };
-    store.set('st_reader', names.reader); store.set('st_listener', names.listener);
+    names = { reader: j.reader || '', listener: j.listener || '', dog: j.dog || '' };
+    store.set('st_reader', names.reader); store.set('st_listener', names.listener); store.set('st_dog', names.dog);
     store.set('st_list', JSON.stringify(stories));
     musicList = j.music || []; store.set('st_music', JSON.stringify(musicList));
     const fresh = stories.filter((s) => !before.has(s.id)).length;
@@ -439,7 +439,7 @@ function mediaSession(s) {
 }
 
 // ---- Studio (his side): record, then publish -------------------------------------------------------
-let recCues = [];
+let recCues = [], draftId = null, enhancedCache = null; // draftId: the draft (on this phone) the open recording is saved as
 let rec = null, chunks = [], recStart = 0, recPaused = 0, pausedAt = 0, recTimer = null, recBlob = null, recDur = 0, analyser = null, meterRaf = 0;
 $('readerBtn').onclick = () => { show('studio'); location.hash = 'studio'; openStudio(); };
 $('studioTop').onclick = () => $('readerBtn').click();
@@ -478,12 +478,13 @@ function openStudio() {
   if (has) {
     checkMic();
     loadPublished();
+    loadDrafts();
     const { api, code } = cfg();
     $('herLink').textContent = `${location.origin}${location.pathname}?api=${encodeURIComponent(api)}&code=${code}`;
   }
 }
 $('nSave').onclick = async () => {
-  try { await writeData('settings.json', { reader: $('nReader').value.trim(), listener: $('nListener').value.trim() }); toast('Saved 💛'); refresh(true); }
+  try { await writeData('settings.json', { reader: $('nReader').value.trim(), listener: $('nListener').value.trim(), dog: $('nDog').value.trim() }); names.dog = $('nDog').value.trim(); loadScripts(); toast('Saved 💛'); refresh(true); }
   catch (e) { toast(e.message, 6000); }
 };
 $('copyHer').onclick = async () => {
@@ -499,9 +500,9 @@ async function loadPublished() {
   const list = $('pubList');
   try {
     const j = await loadFiles({ pin: cfg().pin });
-    $('nReader').value = j.reader; $('nListener').value = j.listener;
+    $('nReader').value = j.reader; $('nListener').value = j.listener; $('nDog').value = j.dog;
     studioMusic = j.music || [];
-    myScripts = j.scripts || []; names = { reader: j.reader || names.reader, listener: j.listener || names.listener }; loadScripts();
+    myScripts = j.scripts || []; names = { reader: j.reader || names.reader, listener: j.listener || names.listener, dog: j.dog || names.dog }; loadScripts();
     list.innerHTML = '';
     for (const s of j.stories) {
       const row = document.createElement('div'); row.className = 'pub';
@@ -523,11 +524,13 @@ async function loadPublished() {
 // ---- Teleprompter: read a story script while recording; its markers become the music & effects ----
 // Script format: "# Title", an optional line about it, paragraphs separated by blank lines, and markers on
 // their own lines between paragraphs: [music: cosy] [sound: rain] [voice: dream] ... [voice: off].
-// {her} and {him} become your names.
+// {her} and {him} become your names, {dog} her dog's.
 const ALIAS = { dreamy: 'dream', echo: 'dream', cave: 'hall', radio: 'phone', deep: 'giant', tiny: 'fairy', stop: 'off', none: 'off' };
 function parseScript(text) {
-  const her = names.listener || 'my love', him = names.reader || 'me';
-  const lines = String(text).replace(/\r/g, '').replace(/\{her\}/gi, her).replace(/\{him\}/gi, him).split('\n');
+  const her = names.listener || 'my love', him = names.reader || 'me', dog = names.dog || 'your pup';
+  // {dog} at the start of a sentence gets a capital letter ("Your pup runs ahead").
+  const dogAt = (m, off, all) => { const b = all.slice(0, off).trimEnd(); return !b || /[.!?"\n]$/.test(b) ? dog[0].toUpperCase() + dog.slice(1) : dog; };
+  const lines = String(text).replace(/\r/g, '').replace(/\{her\}/gi, her).replace(/\{him\}/gi, him).replace(/\{dog\}/gi, dogAt).split('\n');
   let title = '', about = '', i = 0;
   while (i < lines.length && !lines[i].trim()) i++;
   if (/^#\s+/.test(lines[i] || '')) { title = lines[i].replace(/^#\s+/, '').trim(); i++; if (lines[i] && lines[i].trim() && !/^\[/.test(lines[i].trim())) { about = lines[i].trim(); i++; } }
@@ -675,6 +678,7 @@ $('recBtn').onclick = async () => {
       recCues = tpCues(recDur);
       if (recCues.length) toast(`${recCues.length} music, sound and voice moments placed for you ✨`, 4500);
     } else recCues = [];
+    draftId = null; enhancedCache = null; saveDraft(true); // kept safe on this phone straight away
     $('preview').src = URL.createObjectURL(recBlob); $('preview').classList.remove('hidden');
     $('afterRec').classList.remove('hidden');
     $('recBtn').classList.remove('hidden', 'live'); $('recBtn').disabled = true; $('pauseBtn').classList.add('hidden'); $('stopBtn').classList.add('hidden');
@@ -693,8 +697,8 @@ $('pauseBtn').onclick = () => {
 };
 $('stopBtn').onclick = () => { if (rec && rec.state !== 'inactive') { if (rec.state === 'paused') recPaused += Date.now() - pausedAt; rec.stop(); clearInterval(recTimer); } };
 $('redoBtn').onclick = () => {
-  if (!confirm('Record this one again from the start?')) return;
-  recBlob = null; recCues = []; $('preview').classList.add('hidden'); $('afterRec').classList.add('hidden'); $('recBtn').disabled = false; $('recTime').textContent = '0:00';
+  if (!confirm('Record this one again from the start? (The take you have now stays in your Drafts.)')) return;
+  draftId = null; recBlob = null; recCues = []; $('preview').classList.add('hidden'); $('afterRec').classList.add('hidden'); $('recBtn').disabled = false; $('recTime').textContent = '0:00';
   if (tp.script) { tp.cur = -1; tp.times = []; tpRender(); }
 };
 function startMeter(stream) {
@@ -714,10 +718,10 @@ function stopMeter() { cancelAnimationFrame(meterRaf); $('meter').style.width = 
 $('fileIn').onchange = () => {
   const f = $('fileIn').files[0];
   if (!f) return;
-  recBlob = f; recDur = 0; recCues = [];
+  recBlob = f; recDur = 0; recCues = []; draftId = null; enhancedCache = null;
   if (!$('sTitle').value) $('sTitle').value = f.name.replace(/\.[^.]+$/, '');
   $('preview').src = URL.createObjectURL(f); $('preview').classList.remove('hidden'); $('afterRec').classList.remove('hidden');
-  $('preview').onloadedmetadata = () => { if (Number.isFinite($('preview').duration)) recDur = $('preview').duration; };
+  $('preview').onloadedmetadata = () => { if (Number.isFinite($('preview').duration)) recDur = $('preview').duration; saveDraft(true); };
 };
 const blobToBase64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
 $('publishBtn').onclick = () => publishNow();
@@ -745,6 +749,7 @@ async function publishNow() {
     }
     $('pubMsg').textContent = '';
     toast('Published - it will appear on her side 💛', 5000);
+    if (draftId) { await saved.del('drafts', draftId).catch(() => {}); draftId = null; loadDrafts(); }
     $('sTitle').value = ''; $('sNote').value = ''; $('sWords').value = ''; recBlob = null;
     $('preview').classList.add('hidden'); $('afterRec').classList.add('hidden'); $('recBtn').disabled = false; $('recTime').textContent = '0:00'; $('fileIn').value = '';
     loadPublished(); refresh(true);
@@ -760,7 +765,6 @@ $('previewFx').onclick = async () => {
   openEditor({ draft: true, id: 'draft', title: $('sTitle').value.trim() || 'Your new recording', cues: recCues || [], duration: recDur, blob: fin.blob, original: fin.enhanced ? recBlob : null, polish: !fin.enhanced }, studioMusic);
 };
 /** The recording as she'll get it: enhanced on this phone (once), unless switched off. */
-let enhancedCache = null;
 async function finalRecording() {
   if (!$('enhOn').checked || !window.Enhance) return { blob: recBlob, enhanced: false };
   if (enhancedCache && enhancedCache.src === recBlob) return enhancedCache;
@@ -777,6 +781,7 @@ async function finalRecording() {
     const r = await Promise.race([work, new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), limit))]);
     msg.textContent = `✨ Enhanced in ${Math.max(1, Math.round((Date.now() - t0) / 1000))} s: noise removed, studio EQ, podcast loudness.`;
     enhancedCache = { src: recBlob, blob: r.blob, enhanced: true };
+    saveDraft(true); // so opening the draft later doesn't need enhancing again
     return enhancedCache;
   } catch (e) {
     msg.textContent = `Couldn't enhance this one (${e.message}) - it will go out as recorded.`;
@@ -785,6 +790,57 @@ async function finalRecording() {
   } finally {
     btns.forEach((b, i) => { b.disabled = false; b.textContent = labels[i]; });
   }
+}
+
+// ---- Drafts: recordings kept on this phone until he publishes them ------------------------------
+async function saveDraft(quiet) {
+  if (!recBlob) return;
+  if (!draftId) draftId = `d${Date.now().toString(36)}`;
+  const d = { id: draftId, title: $('sTitle').value.trim(), note: $('sNote').value.trim(), words: $('sWords').value.trim(), cues: recCues || [], duration: recDur || 0,
+    blob: recBlob, enhanced: enhancedCache && enhancedCache.src === recBlob ? enhancedCache.blob : null, saved: Date.now() };
+  try {
+    await saved.put('drafts', draftId, d);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    if (!quiet) toast('Saved in your Drafts on this phone 💾');
+    loadDrafts();
+  } catch (e) { toast(`Couldn't save the draft (${e.message})`, 6000); }
+}
+$('draftBtn').onclick = () => saveDraft(false);
+async function loadDrafts() {
+  let ds = [];
+  try { ds = await saved.all('drafts'); } catch { /* no drafts store */ }
+  ds.sort((a, b) => b.saved - a.saved);
+  $('draftsTitle').classList.toggle('hidden', !ds.length);
+  const list = $('draftList'); list.innerHTML = '';
+  for (const d of ds) {
+    const row = document.createElement('div'); row.className = 'pub draft' + (d.id === draftId ? ' open' : '');
+    const t = document.createElement('span'); t.textContent = d.title || 'Untitled recording';
+    const m = document.createElement('span'); m.className = 'h';
+    m.textContent = `${new Date(d.saved).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}${d.duration ? ` · ${fmt(d.duration)}` : ''}${d.enhanced ? ' · ✨' : ''}${d.id === draftId ? ' · open now' : ''}`;
+    const open = document.createElement('button'); open.className = 'ghost'; open.textContent = 'Open';
+    open.onclick = () => openDraft(d);
+    const del = document.createElement('button'); del.className = 'ghost'; del.textContent = 'Delete';
+    del.onclick = async () => {
+      if (!confirm(`Delete the draft "${d.title || 'Untitled recording'}"? This can't be undone.`)) return;
+      await saved.del('drafts', d.id).catch(() => {});
+      if (d.id === draftId) draftId = null;
+      loadDrafts();
+    };
+    row.append(t, m, open, del); list.append(row);
+  }
+}
+async function openDraft(d) {
+  if (rec && rec.state !== 'inactive') { toast('Finish the recording first.'); return; }
+  if (recBlob && draftId !== d.id) await saveDraft(true); // what's open now stays safe
+  draftId = d.id; recBlob = d.blob; recCues = d.cues || []; recDur = d.duration || 0;
+  enhancedCache = d.enhanced ? { src: recBlob, blob: d.enhanced, enhanced: true } : null;
+  $('sTitle').value = d.title || ''; $('sNote').value = d.note || ''; $('sWords').value = d.words || '';
+  $('preview').src = URL.createObjectURL(recBlob); $('preview').classList.remove('hidden'); $('afterRec').classList.remove('hidden');
+  $('recBtn').disabled = true; $('recTime').textContent = fmt(recDur); $('pubMsg').textContent = '';
+  if (tp.script) { tp.cur = -1; tp.times = []; tpRender(); }
+  loadDrafts();
+  $('afterRec').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  toast('Draft opened - preview, adjust or publish it 💛');
 }
 
 // ---- Editor (his side): music, voice effects and sounds on a published story ----------------------
@@ -854,7 +910,7 @@ $('edFwd5').onclick = () => { edEl.currentTime = Math.min(edEl.duration || 0, ed
 $('edLine').onclick = (e) => { const r = $('edLine').getBoundingClientRect(); edEl.currentTime = ((e.clientX - r.left) / r.width) * (edEl.duration || 0); edDraw(); };
 $('edBack').onclick = () => {
   edEl.pause();
-  if (edStory && edStory.draft) recCues = edCues.slice().sort((a, b) => a.t - b.t); // keep the adjustments
+  if (edStory && edStory.draft) { recCues = edCues.slice().sort((a, b) => a.t - b.t); saveDraft(true); } // keep the adjustments
   show('studio'); openStudio();
 };
 /** A little menu of choices; resolves with the chosen value (or null). */

@@ -156,7 +156,7 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 
 .top-btns { display: flex; gap: 8px; }
 
-.name-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; }
+.name-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; align-items: center; }
 .name-row input { margin: 6px 0 0; }
 @media (max-width: 520px) { .name-row { grid-template-columns: 1fr; } }
 
@@ -183,3 +183,6 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 .check-row input { width: auto; margin: 3px 0 0; }
 
 .ghost.wide { display: block; width: 100%; margin: 4px 0 8px; }
+.pub.draft { grid-template-columns: 1fr auto auto auto; }
+.pub.draft.open { border-color: var(--accent); }
+@media (max-width: 520px) { .pub.draft { grid-template-columns: 1fr auto auto; } .pub.draft .h { grid-column: 1 / -1; order: 1; } }

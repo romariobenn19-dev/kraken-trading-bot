@@ -138,6 +138,7 @@
         <label class="check-row"><input type="checkbox" id="enhOn" checked> ✨ <b>Enhance voice</b> <span class="muted">(AI noise removal, studio EQ, podcast loudness - like CapCut)</span></label>
         <div id="afterRec" class="rec-buttons hidden">
           <button id="redoBtn" class="ghost">Record again</button>
+          <button id="draftBtn" class="ghost">💾 Save draft</button>
           <button id="previewFx" class="ghost">🎧 Preview &amp; adjust</button>
           <button id="publishBtn" class="primary">Publish to her ❤️</button>
         </div>
@@ -146,6 +147,8 @@
         <label class="upload">or upload a recording you made elsewhere <input id="fileIn" type="file" accept="audio/*"></label>
         <p id="pubMsg" class="muted small"></p>
       </div>
+      <h2 id="draftsTitle" class="row-title hidden">Drafts <span class="muted small">(kept on this phone, not sent to her yet)</span></h2>
+      <div id="draftList" class="pub-list"></div>
       <div class="card share">
         <div><b>Her link</b> <span class="muted small">(send it to her once; it connects her app to your stories)</span></div>
         <code id="herLink"></code>
@@ -153,7 +156,7 @@
       </div>
       <div class="card names">
         <b>Your names</b> <span class="muted small">(shown in her app: "Hi Dolly 🌙 · read to you by Daddy")</span>
-        <div class="name-row"><input id="nReader" placeholder="Your name (e.g. Daddy)" maxlength="40"><input id="nListener" placeholder="Her name (e.g. Dolly)" maxlength="40"><button id="nSave" class="ghost">Save</button></div>
+        <div class="name-row"><input id="nReader" placeholder="Your name (e.g. Daddy)" maxlength="40"><input id="nListener" placeholder="Her name (e.g. Dolly)" maxlength="40"><input id="nDog" placeholder="Her dog's name" maxlength="40"><button id="nSave" class="ghost">Save</button></div>
       </div>
       <h2 class="row-title">Published</h2>
       <div id="pubList" class="pub-list"></div>
