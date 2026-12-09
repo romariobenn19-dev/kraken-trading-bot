@@ -62,3 +62,9 @@ Script extras for reading: `[read: slow and soft]` shows a reading direction on 
 with "Go". Sounds and music with no pause after them are marked "keep reading" and play under his voice. With
 "Smooth out long pauses" on, long accidental silences (losing his place, the gap around a retake) are trimmed to a
 natural breath when he finishes; the timed holds are left exactly as they are.
+
+Listens: her app counts a listen once she has played 30 seconds of a story (a third of a short one) and notes when
+she plays it to the end. The tally is saved in his Drive as `data/heart-<story>-plays.json` (the storage script
+lets her app write only `heart-…` files, so no script update is needed). In the studio, each published story shows
+"🎧 Listened N times · finished … · last …"; tap it for the list of recent listens. Plays on his own device
+(it has his PIN) are not counted.

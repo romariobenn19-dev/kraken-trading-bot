@@ -68,12 +68,13 @@ function fromFiles(files) {
     const meta = metaFile ? parse(metaFile.text, {}) : legacy;
     const oldCues = side(b, (x) => /\.cues\.json$/i.test(x.name)), words = side(b, (x) => /\.txt$/i.test(x.name) || x.mime === 'application/vnd.google-apps.document');
     const cover = side(b, (x) => /^image\//.test(x.mime));
-    const heart = dataBy.get(`heart-${f.id}.json`);
+    const heart = dataBy.get(`heart-${f.id}.json`), plays = dataBy.get(`heart-${f.id}-plays.json`);
     return {
       id: f.id, title: meta.title || b, note: meta.note || '', size: f.size, type: f.mime, added: f.created,
       cover: cover ? cover.id : null, words: meta.words || (words && words.text) || '', duration: meta.duration || null,
       cues: meta.cues || (oldCues ? parse(oldCues.text, []) : []), polish: meta.polish === undefined ? undefined : !!meta.polish, heart: heart ? (parse(heart.text, {}).at || heart.modified) : null,
-      metaId: metaFile ? metaFile.id : null, extra: [oldCues, words, cover].filter(Boolean).map((x) => x.id),
+      plays: plays ? parse(plays.text, null) : null,
+      metaId: metaFile ? metaFile.id : null, extra: [oldCues, words, cover, plays].filter(Boolean).map((x) => x.id),
     };
   }).sort((a, b) => b.added - a.added);
   const music = files.filter((f) => f.folder === 'Music' && isAudio(f)).map((f) => ({ id: f.id, title: base(f.name) }));
@@ -252,7 +253,8 @@ const cueTracks = (cues) => (cues || []).filter((c) => c.type === 'music' && Str
 const show = (id) => { for (const sc of document.querySelectorAll('.screen')) sc.classList.toggle('hidden', sc.id !== id); window.scrollTo(0, 0); };
 
 async function openStory(s) {
-  current = s;
+  if (listen.entry) listenEnd(false);
+  current = s; listenStart(s);
   store.set('st_last', s.id); store.set(`st_seen_${s.id}`, '1');
   show('player');
   location.hash = 'play';
@@ -301,9 +303,15 @@ const playBtn = $('play');
 playBtn.onclick = () => (audio.paused ? play() : audio.pause());
 for (const el of [plainEl, fxEl]) {
   el.onplay = () => { if (el !== audio) return; playBtn.textContent = '❚❚'; playBtn.setAttribute('aria-label', 'Pause'); amb.resume(); amb.fade(1); };
-  el.onpause = () => { if (el !== audio) return; playBtn.textContent = '▶'; playBtn.setAttribute('aria-label', 'Play'); savePos(); amb.fade(0); };
-  el.onended = () => { if (el !== audio) return; if (current) store.set(`st_pos_${current.id}`, String(el.duration || 0)); if (sleep.mode === 'end') sleepNow(); };
-  el.ontimeupdate = () => { if (el !== audio) return; tick(); if (Math.round(el.currentTime) % 5 === 0) savePos(); };
+  el.onpause = () => { if (el !== audio) return; playBtn.textContent = '▶'; playBtn.setAttribute('aria-label', 'Play'); savePos(); amb.fade(0); listenEnd(false); };
+  el.onended = () => {
+    if (el !== audio) return;
+    if (current) store.set(`st_pos_${current.id}`, String(el.duration || 0));
+    if (listen.entry) listenEnd(true);
+    if (current) listenStart(current); // playing it again counts as another listen
+    if (sleep.mode === 'end') sleepNow();
+  };
+  el.ontimeupdate = () => { if (el !== audio) return; tick(); listenTick(el); if (Math.round(el.currentTime) % 5 === 0) savePos(); };
 }
 $('musicVol').oninput = () => { if (herStage) herStage.setMusicVolume($('musicVol').value / 100); };
 $('back15').onclick = () => { audio.currentTime = Math.max(0, audio.currentTime - 15); };
@@ -342,7 +350,61 @@ $('heartBtn').onclick = async () => {
   try { await sendHeart(s.id); toast('Heart sent 💗'); } catch { toast('Heart saved - it will reach him next time you are online.'); store.set(`st_heart_pending_${s.id}`, '1'); }
 };
 const sendHeart = (id) => writeData(`heart-${id}.json`, { at: Date.now() }, { code: cfg().code });
+
+// ---- Listens: how often she has listened to each story ------------------------------------------
+// Her app keeps a small tally per story and saves it next to her hearts in his Drive (the storage
+// script lets her app write "heart-…" files only, so the tally is "heart-<story>-plays.json").
+// A listen counts once she has actually played 30 seconds of it (or a third of a short one);
+// playing it to the end marks it finished. His own plays (this device has his PIN) don't count.
+const isHim = () => !!cfg().pin;
+const when = (t) => { if (!t) return ''; const d = new Date(t), now = new Date(), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), diff = Math.round((day(now) - day(d)) / 864e5), tm = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return diff === 0 ? `today ${tm}` : diff === 1 ? `yesterday ${tm}` : diff < 7 ? `${d.toLocaleDateString([], { weekday: 'short' })} ${tm}` : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${tm}`; };
+const playsKey = (id) => `st_plays_${id}`;
+function playsGet(s) {
+  let mine = null; try { mine = JSON.parse(store.get(playsKey(s.id)) || 'null'); } catch { mine = null; }
+  const there = s.plays;
+  // her other device may have counted some too: keep whichever tally is further on
+  if (there && (!mine || (there.n || 0) > (mine.n || 0))) mine = there;
+  return mine || { n: 0, done: 0, log: [] };
+}
+async function playsSave(s, p) {
+  store.set(playsKey(s.id), JSON.stringify(p)); s.plays = p;
+  try { await writeData(`heart-${s.id}-plays.json`, p, { code: cfg().code }); store.del(`st_plays_pending_${s.id}`); }
+  catch { store.set(`st_plays_pending_${s.id}`, '1'); }
+}
+const listen = { s: null, secs: 0, lastT: 0, entry: null, finished: false };
+function listenStart(s) { Object.assign(listen, { s, secs: 0, lastT: 0, entry: null, finished: false }); }
+function listenTick(el) {
+  const s = listen.s;
+  if (!s || s !== current || el.paused || isHim()) return;
+  const t = el.currentTime || 0, d = t - listen.lastT; listen.lastT = t;
+  if (d > 0 && d < 2) listen.secs += d; // a jump (seeking) isn't listening
+  const dur = el.duration || 0;
+  if (!listen.entry && listen.secs >= Math.min(30, dur ? dur / 3 : 30)) {
+    const p = playsGet(s); listen.entry = { at: Date.now(), mins: 0, done: false };
+    p.n = (p.n || 0) + 1; p.last = listen.entry.at; p.log = [...(p.log || []), listen.entry].slice(-30);
+    playsSave(s, p);
+  }
+  if (listen.entry && !listen.finished && dur && t >= dur * 0.95) listenEnd(true);
+}
+/** Note how long she listened (when she pauses, leaves, or reaches the end). */
+function listenEnd(finished) {
+  const s = listen.s;
+  if (!s || !listen.entry || isHim()) return;
+  const p = playsGet(s), e = (p.log || []).find((x) => x.at === listen.entry.at);
+  if (!e) return;
+  const mins = Math.round(listen.secs / 6) / 10;
+  if (finished && !listen.finished) { listen.finished = true; e.done = true; p.done = (p.done || 0) + 1; }
+  if (mins === e.mins && !finished) return;
+  e.mins = mins; playsSave(s, p);
+}
+async function sendPendingPlays() {
+  for (const s of stories) if (store.get(`st_plays_pending_${s.id}`)) {
+    try { await writeData(`heart-${s.id}-plays.json`, playsGet(s), { code: cfg().code }); store.del(`st_plays_pending_${s.id}`); } catch { return; }
+  }
+}
 async function sendPendingHearts() {
+  sendPendingPlays();
   for (const s of stories) if (store.get(`st_heart_pending_${s.id}`)) {
     try { await sendHeart(s.id); store.del(`st_heart_pending_${s.id}`); } catch { return; }
   }
@@ -512,6 +574,16 @@ async function loadPublished() {
       const row = document.createElement('div'); row.className = 'pub';
       const t = document.createElement('span'); t.textContent = s.title;
       const h = document.createElement('span'); h.className = 'h'; h.textContent = s.heart ? `💗 ${new Date(s.heart).toLocaleDateString()}` : '';
+      const pl = s.plays || { n: 0 }, ls = document.createElement('button'); ls.className = 'listens';
+      ls.textContent = pl.n ? `🎧 ${pl.n === 1 ? 'Listened once' : `Listened ${pl.n} times`}${pl.done ? ` · finished ${pl.done === pl.n ? (pl.n === 1 ? 'it' : 'every time') : pl.done}` : ''} · last ${when(pl.last)}` : '🎧 Not listened to yet';
+      ls.disabled = !pl.n;
+      const log = document.createElement('div'); log.className = 'listen-log hidden';
+      for (const e of (pl.log || []).slice().reverse()) {
+        const r = document.createElement('div');
+        r.textContent = `${when(e.at)} · ${e.done ? 'listened to the end ✓' : e.mins ? `${e.mins < 1 ? 'under a minute' : `${Math.round(e.mins)} min`}` : 'started'}`;
+        log.append(r);
+      }
+      ls.onclick = () => log.classList.toggle('hidden');
       const fx = document.createElement('button'); fx.className = 'ghost fx'; const nCues = (s.cues || []).filter((c) => c.type !== 'tone' && c.type !== 'mix').length;
       fx.textContent = nCues ? `✨ Edit (${nCues})` : '✨ Music & effects';
       fx.onclick = () => openEditor(s, j.music || []);
@@ -521,7 +593,7 @@ async function loadPublished() {
         try { for (const id of [s.id, s.metaId, ...s.extra].filter(Boolean)) await apiPost({ action: 'delete', pin: cfg().pin, id }); } catch (e) { toast(e.message); }
         loadPublished(); refresh(true);
       };
-      row.append(t, h, fx, del); list.append(row);
+      row.append(t, h, fx, del, ls, log); list.append(row);
     }
     if (!j.stories.length) list.innerHTML = '<p class="muted">Nothing published yet.</p>';
   } catch (e) { list.textContent = e.message; }
@@ -1162,7 +1234,7 @@ function start() {
 window.addEventListener('online', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('library') && !$('library').classList.contains('hidden')) refresh(true); });
 // ---- Updates: check whenever the app is opened or brought back, and switch to the new version -------
-const APP_VERSION = 30; // keep in step with CACHE in sw.js
+const APP_VERSION = 31; // keep in step with CACHE in sw.js
 $('appVer').textContent = `Story Time · version ${APP_VERSION}`;
 const busyNow = () => (rec && rec.state !== 'inactive') || (audio && !audio.paused) || !edEl.paused || !$('editor').classList.contains('hidden');
 $('updGo').onclick = () => location.reload();
