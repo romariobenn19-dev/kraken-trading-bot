@@ -172,6 +172,9 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 .tp-cue { display: inline-block; font: 600 13px/1.2 "Nunito", system-ui, sans-serif; color: var(--gold); background: rgba(255, 213, 138, .1); border: 1px dashed rgba(255, 213, 138, .45);
   border-radius: 999px; padding: 4px 10px; margin: 0 0 .9em; }
 .tp-cue.done { opacity: .45; border-style: solid; }
+.tp-read { display: block; width: fit-content; max-width: 100%; font: italic 600 .58em/1.35 "Nunito", system-ui, sans-serif; color: rgba(182, 156, 255, .55); border-left: 3px solid rgba(182, 156, 255, .3); padding: 2px 0 2px 10px; margin: 0 0 .5em; transition: color .3s, border-color .3s; }
+.tp-read.now { color: rgba(205, 188, 255, .8); }
+.tp-read.next { color: #d9ccff; border-left-color: #b69cff; background: rgba(182, 156, 255, .1); border-radius: 0 8px 8px 0; padding-right: 10px; }
 .tp-cue.done::after { content: ' ✓'; }
 .tp-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 10px; text-align: left; }
 
