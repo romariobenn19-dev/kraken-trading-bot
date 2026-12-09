@@ -1,60 +1,48 @@
 # Last Squad Standing
-A morning action story: one island, a hundred players, and her rifle. About 7 minutes. Reading directions appear on the teleprompter as you go.
+A morning action story: one island, a hundred players, and her rifle. About 7 minutes. Read each part straight through; only stop where ⏸ counts you down.
 
 [music: stealth]
 [sound: plane]
 
-[read: Low and steady, like a movie trailer. Let it build. Don't rush.]
-The back ramp of the plane is already open, {her}.
-
-A hundred players on board. Wind screaming past the door. Below us, the island is grey and green and waiting, and ninety-eight people down there are about to have a very bad morning.
-
-[read: Confident. You're the shot-caller.]
-I've already picked the spot. I always do. I drop the marker on the map, right on the little town where every house is painted the same.
+[read: Low, slow and heavy, like a dark movie trailer. One continuous read, no stopping.]
+The back ramp of the plane is already open, {her}. A hundred players on board, and the wind is screaming past the door. Below us the island is grey and silent, the kind of silent that means something is waiting, and ninety-eight people down there want us dead. I've already picked the spot. I always do. I drop the marker on the map, right on the little town where every house is painted the same, and I hit the radio.
 
 [voice: phone]
 [read: Radio voice: you, calm and in charge.]
 "Follow me in."
 [voice: off]
 
-[read: Warm. A smile in your voice.]
-And you do. You always do. You tighten your ponytail, give me that little half-smile, and stay right on my shoulder, happy to let me lead the way.
-
-For now.
+[read: Warm, with a smile in it. Keep flowing.]
+And you do. You always do. You tighten your ponytail, give me that little half-smile, and stay right on my shoulder, happy to let me lead the way. For now.
 
 [sound: wind]
 
-[read: Short and sharp. Pause after it.]
-We jump.
-
-[read: Pick up speed. Breathless, like you're falling with her.]
-I dive and you dive with me, the two of us slicing down through the clouds side by side. We pop our chutes together and swing down onto the same rooftop, light as anything, already moving before our boots have settled.
+[read: Faster, breathless, like you're falling with her. Straight through to the end.]
+We jump. I dive and you dive with me, the two of us knifing down through the cloud side by side, the ground rushing up like it wants to swallow us. We pop our chutes together and swing down onto the same rooftop, already moving before our boots have settled.
 
 [music: battle]
 [sound: footsteps]
 
-[read: Drop your voice. Tense, quiet.]
-Two squads landed with us. I hear them in the house below and hold up three fingers.
-
-[read: Quick. You're calling it like a team leader.]
-I take the stairs. You take the door.
-
-[read: Fast and punchy now. Keep the energy up all the way to the end of the street.]
-I drop the first one on the landing, clean. And then you kick the front door in, and everything gets very loud.
+[read: Drop to almost a whisper. Dark and tense. Then speed up as you give the orders.]
+Two squads landed with us. I can hear them in the house below, boots on bare floorboards, someone breathing hard behind a door. The air smells of dust and gunpowder. I hold up three fingers. I take the stairs. You take the door. I drop the first one on the landing, clean, one burst. And then you kick the front door in.
 
 [sound: rifle]
+[pause: 2]
 
-Guns blazing, but every bullet going exactly where you want it. Two of them before they've turned round. The third one runs. Bad idea. You chase him out the back, across a garden, over a fence, firing the whole way, brass spilling off your rifle and your ponytail flying out behind you, and you drop him at the end of the street.
+[read: Fast and punchy, guns blazing. Ride it all the way to the end of the street.]
+Everything gets very loud. Guns blazing, and somehow every bullet goes exactly where you want it. Two of them drop before they've even turned around. The third one runs. Bad idea. You chase him out the back, across a garden, over a fence, firing the whole way, brass spilling off your rifle and your ponytail flying out behind you, and you put him down at the end of the street.
 
 [sound: reload]
 
-[read: Ease off. Cool, unbothered, a bit amused.]
+[read: Ease right off. Cool and amused. Then a beat of silence before the joke.]
 Reload on the move. Hair flicked out of your eyes. You walk back to me like you just popped out for milk.
 
-[read: Deadpan. Your inside joke: a beat of silence before it, then let it land.]
+[pause: 1]
+
+[read: Deadpan. Your inside joke.]
 With such high ping.
 
-[read: Dry, impressed despite yourself.]
+[read: Dry, impressed despite yourself. Keep flowing into her line.]
 I got one. You got three. That's about the usual split.
 
 [voice: phone]
@@ -64,205 +52,155 @@ I got one. You got three. That's about the usual split.
 
 [music: weekend]
 
-[read: Relaxed and easy. Groove with the beat.]
-We loot. You fill your vest with plates. I take the medic kit, because I always do. I'm the one who keeps this squad standing. Then a crate drops out of the clouds on a trail of red smoke. Your loadout.
+[read: Relaxed, easy, groove with the beat. Then slow and sincere from "Inside is the rifle". One long read.]
+We loot. You fill your vest with plates. I take the medic kit, because I always do: I'm the one who keeps this squad standing. Then a crate drops out of the clouds on a trail of red smoke. Your loadout. Inside is the rifle you built yourself, every attachment exactly where you want it. I watched you put that gun together over weeks of late nights. Losing match after match while you learned how it kicks. Learning how to pull it down. Running it back again, and again, and again, until it stopped fighting you and started listening. That's the part nobody else sees. The kill feed only ever shows the ending.
 
-[read: Slow down. Warm and sincere. This bit matters.]
-Inside is the rifle you built yourself. Every attachment exactly where you want it. I watched you put that gun together over weeks of late nights. Losing match after match while you learned how it kicks. Learning how to pull it down. Running it back again, and again, and again, until it stopped fighting you and started listening.
-
-[read: Softly. Let it sit for a second.]
-That's the part nobody else sees. The kill feed only ever shows the ending.
-
-[read: Playful. You're smiling at her.]
-You sling the first rifle over your back. Two rifles now, and a pistol on your hip. You check your sight with the tip of your tongue poking out of the corner of your mouth, the way it always does when you're concentrating, and honestly, standing there in the middle of a war zone, you look ridiculously cute.
-
-[read: Throwaway, under your breath. Comic timing.]
-I don't say that out loud. I'd get shot.
+[read: Playful, smiling at her. Throw the last line away under your breath.]
+You sling the first rifle over your back. Two rifles now, and a pistol on your hip. You check your sight with the tip of your tongue poking out of the corner of your mouth, the way it always does when you're concentrating, and honestly, standing there in the middle of a war zone, you look ridiculously cute. I don't say that out loud. I'd get shot.
 
 [sound: plane]
 
-[read: Back to business. Brisk, focused.]
-You throw down the radar, like you always do. It pings out across the island and red dots light up all over the map. Then you look at me and wait for the plan. I plot us a route nobody else would take, the long way round, through the farm, where they won't be looking.
+[read: Back to business. Brisk and focused, building speed into the drive.]
+You throw down the radar, like you always do. It pings out across the island and red dots bleed onto the map, far too many of them. Then you look at me and wait for the plan. I plot us a route nobody else would take, the long way round, through the farm, where they won't be looking.
 
 [voice: phone]
 [read: Radio voice: you, in charge.]
 "Get in. I'm driving."
 [voice: off]
 
-[read: Speed up. Driving energy.]
-I take us off the road, past the barn, across the fields, eyes on the treeline.
+[read: Driving energy. Keep going straight into the radio call.]
+I take us off the road, past the burnt-out barn, across the fields, eyes on the treeline.
 
 [voice: phone]
-[read: Radio voice: you, sharp call-out.]
+[read: Radio voice: you, a sharp call-out.]
 "Two in the barn. One by the water tower."
 [voice: off]
 
-[read: Fast. She's off before you finish.]
+[read: Fast. She's out before you finish. Read straight through.]
 I spot them. You're already out of the truck before I've finished the sentence. That's how it goes with us: I find them, and you hunt them down.
 
 [sound: rifle]
+[pause: 2]
 
 [read: Quick, clipped, satisfied.]
 Two down. One running. You don't let him run.
 
 [music: stealth]
 
-[read: Slow right down. Hushed. Something's wrong.]
-I pull us up under the dam. Engine off.
+[read: Slow right down. Hushed, ominous. Something is very wrong. One long, quiet read.]
+I pull us up under the dam and kill the engine. Across the water, other squads are tearing each other apart; we can hear it echoing off the concrete. But here? Nothing. No footsteps. No engines. Just the black water, and our breathing, and the feeling of being watched.
 
 [sound: firefight]
+[pause: 2]
 
-Somewhere across the water, other squads are tearing each other apart. But here? Nothing. No footsteps. No engines. Just the water, and our breathing.
-
+[read: Barely a whisper. Then stop dead.]
 Too quiet.
 
 [music: battle]
 [sound: explosion]
+[pause: 2]
 
-[read: Sudden. Loud and fast. Chaos.]
-A grenade rolls under the truck and the world goes white.
-
-Five of them. Black uniforms, skull masks, all matching, like they bought the set to look scary. They come from three sides at once.
+[read: Loud, fast, chaos. Grim. Don't stop until "nobody wins a three-on-one".]
+A grenade rolls under the truck and the world goes white. When it clears, they're already on us. Five of them. Black uniforms, skull masks, all matching, and they don't shout and they don't hurry. They've done this before. They come from three sides at once. I put one of them down. Then a second. I'm holding the left side on my own, and I'm holding it well. But there are too many angles, and nobody wins a three-on-one.
 
 [sound: whizz]
+[pause: 1.5]
 
-[read: Urgent and capable. You're holding your own.]
-I put one of them down. Then a second. I'm holding the left side on my own, and I'm holding it well. But there are too many angles, and nobody wins a three-on-one.
-
-[read: Slow down hard here.]
-I take a hit. Then another.
-
-And I'm down.
+[read: Slow down hard. Each sentence heavier.]
+I take a hit. Then another. And I'm down.
 
 [sound: heartbeat]
 
-[read: Strained but still calling it. Don't sound helpless.]
-I'm in the dirt, screen going grey at the edges. But I'm still calling it.
+[read: Strained but still sharp. Keep going into the radio line.]
+I'm in the dirt, screen going grey at the edges, and I can hear them reloading behind the wall. But I'm still calling it.
 
 [voice: phone]
 [read: Radio voice: you, hurt but sharp.]
 "Three left. Two behind the wall, one on the ridge."
 [voice: off]
 
-[read: Quiet. A beat of silence after. Then build.]
+[read: Quiet and cold.]
 You don't answer. You just reload.
 
 [sound: reload]
+[pause: 1.5]
 
-[read: Rising. Getting louder and faster through this whole stretch.]
-And then you go straight at them.
-
-Not around them. Not from behind cover. Straight at them.
-
-[sound: rifle]
-
-[read: Full speed. Fury. Don't stop for breath until the commas make you.]
-You sprint across open ground with your rifle roaring, a whole magazine of fury, leaning into the recoil, shoulders square, hips set, and somehow it looks like dancing. Wild, and not a single bullet wasted. The first one folds before he can even aim. You slide in behind the truck, swap to your second rifle in one smooth motion, and pop back up firing.
+[read: Rising. Louder and faster through this whole stretch. Don't stop for breath until the commas make you.]
+And then you go straight at them. Not around them. Not from behind cover. Straight at them. You sprint across open ground with your rifle roaring, a whole magazine of fury, leaning into the recoil, shoulders square, hips set, and somehow it looks like dancing. Wild, and not a single bullet wasted.
 
 [sound: rifle]
+[pause: 2]
 
-[read: Short hits. Punch each line.]
-Number two.
+[read: Keep the pace. Punch each beat.]
+The first one folds before he can even aim. You slide in behind the truck, swap to your second rifle in one smooth motion, and pop back up firing.
 
-Number three tries to rush you while you're switching guns. You don't switch. You draw the pistol.
+[sound: rifle]
+[pause: 2]
+
+[read: Short hits. Punch it.]
+Number two. Number three tries to rush you while you're switching guns. You don't switch. You draw the pistol.
 
 [sound: pistol]
+[pause: 1.5]
 
+[read: Flat, final.]
 Done.
 
-[read: Light, amused. The second inside joke.]
-On a phone that can barely keep up with you. Lagging, stuttering, freezing for half a second at the worst possible moment, and it still doesn't matter.
+[read: Light and amused. The second inside joke. Flow straight into it.]
+All of that on a phone that can barely keep up with you. Lagging, stuttering, freezing for half a second at the worst possible moment, and it still doesn't matter. If only she had a better device.
 
-If only she had a better device.
-
-[read: Pull it right back. Slow, quiet, honest. Proper awe.]
-And I'm lying there in the dirt, just watching you. I'm good at this game. But you're something else. What gets me isn't even the aim. It's that you aren't scared. You ran into three of them to come back for me, like it was never even a question. Not the first time you've saved me, either.
-
-[read: Gentle and relieved. A smile in it.]
-Then you're kneeling beside me, one hand on my back, the little bar filling up until I'm standing again. You're out of breath. You're grinning.
+[read: Pull it right back. Slow, quiet, honest. Proper awe. Then gentle and relieved, flowing into her line.]
+And I'm lying there in the dirt, just watching you. I'm good at this game. But you're something else. What gets me isn't even the aim. It's that you aren't scared. You ran into three of them to come back for me, like it was never even a question. Not the first time you've saved me, either. Then you're kneeling beside me, one hand on my back, the little bar filling up until I'm standing again. You're out of breath. You're grinning.
 
 [voice: phone]
 [read: Radio voice: her, cocky and out of breath.]
 "You owe me."
 [voice: off]
 
+[read: Warm. Then straight into the endgame, tight and focused.]
 I do. I patch us both up. Medic's job.
 
 [music: battle]
 
-[read: Tight and focused. Endgame.]
-Final circle. The rusted tower out in the desert. Two of them left, dug in on the high ground. And us.
-
-[read: Calm, in control. Your plan.]
-I've got one smoke grenade and a plan. I tell you to go up the side. I'll keep them busy.
+[read: Dark and focused. Endgame. One read to the end of the plan.]
+Final circle. The rusted tower out in the desert, black against a red sky. Two of them left, dug in on the high ground, and the zone is closing like a fist. I've got one smoke grenade and a plan. I tell you to go up the side. I'll keep them busy.
 
 [sound: smoke]
 
-[read: Fast, bold. You're drawing fire and holding your own.]
-I throw it wide and sprint out into the open, making all the noise I can, trading shots with both of them, pulling every bullet left on the island toward me.
-
-[sound: whizz]
-
-[read: Slow and sneaky. Almost a whisper.]
-And while they're busy with me, you go up the side of the tower. Quiet. Patient. One handhold at a time.
-
-[read: Build, then hit "not quiet anymore" hard.]
-Then you're at the top. And you're not quiet anymore.
+[read: Fast, bold, reckless. You're the bait. Then drop to a whisper for her climb. One continuous read.]
+I throw it wide and sprint out into the open, making all the noise I can, trading shots with both of them, pulling every bullet left on the island toward me. And while they're busy with me, you go up the side of the tower. Quiet. Patient. One handhold at a time. Then you're at the top. And you're not quiet anymore.
 
 [sound: rifle]
+[pause: 2.5]
 
-[read: Big. Then a real two-second silence.]
-One long burst.
-
+[read: Hushed.]
 Silence.
 
 [music: off]
+[pause: 1.5]
 
-[read: Slow. Triumphant. Let each line breathe.]
-The screen turns gold.
+[read: Slow and triumphant. Let it breathe, but keep it flowing.]
+The screen turns gold. Victory. At the top of the scoreboard, your name. Most kills. Most damage. And those three little letters next to it that you pretend you don't care about, and absolutely do.
 
-Victory.
-
-At the top of the scoreboard, your name. Most kills. Most damage. And those three little letters next to it that you pretend you don't care about, and absolutely do.
-
-[read: One letter at a time.]
-M. V. P.
-
-[read: Fond, a little teasing.]
-Again.
+[read: One letter at a time, then a fond little tease.]
+M. V. P. Again.
 
 [music: romantic]
 
-[read: Change gear completely. Soft and slow. Romantic.]
-For a few seconds, before the lobby pulls us back, the island belongs to us.
-
-I lead us down to the shore, where the old cargo ship sits stranded off the coast, rusting in the shallows, and you follow me up onto the deck. The sun is going down orange over the water. The zone is gone. Nobody's shooting at anybody.
+[read: Change gear completely. Soft, slow and romantic. One long, gentle read.]
+For a few seconds, before the lobby pulls us back, the island belongs to us. I lead us down to the shore, where the old cargo ship sits stranded off the coast, rusting in the shallows, and you follow me up onto the deck. The sun is going down orange over the water. The zone is gone. Nobody's shooting at anybody. Our characters stand facing each other on the deck. You crouch. I crouch. You stand. I stand. And then they lean in, closer, and closer, until there's no space left between them at all.
 
 [sound: waves]
-
-[read: Slower still. Playful, then tender.]
-Our characters stand facing each other on the deck. You crouch. I crouch. You stand. I stand. And then they lean in, closer, and closer, until there's no space left between them at all.
-
 [voice: whisper]
-[read: Barely above a whisper. Close to the mic.]
-To anyone else on that island, it's just two players glitching into each other at the end of a match.
 
-We know exactly what it is.
+[read: Barely above a whisper. Close to the mic. Slow, but don't stop.]
+To anyone else on that island, it's just two players glitching into each other at the end of a match. We know exactly what it is. My favourite part of every game.
 
-My favourite part of every game.
 [voice: off]
-
 [music: weekend]
 
-[read: Waking up. Warm, bright, morning voice.]
-And then the screen fades out... and you're waking up. Morning light. Warm sheets. No island, no rifles, no zone.
-
-But the girl in that story? She's right there, with the sun on her face, about to get up.
-
-[read: Confident. A grin in it.]
-So go have a great day, killer.
-
-And save me a spot in the squad tonight. I'll pick where we drop.
+[read: Waking up. Warm, bright morning voice, a grin at the end. Straight through to the last line.]
+And then the screen fades out, and you're waking up. Morning light. Warm sheets. No island, no rifles, no zone. But the girl in that story? She's right there, with the sun on her face, about to get up. So go have a great day, killer. And save me a spot in the squad tonight. I'll pick where we drop.
 
 [read: Soft and loving. Take your time.]
 Good morning, {her}.

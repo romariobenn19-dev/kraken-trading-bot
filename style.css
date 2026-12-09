@@ -173,6 +173,13 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
   border-radius: 999px; padding: 4px 10px; margin: 0 0 .9em; }
 .tp-cue.done { opacity: .45; border-style: solid; }
 .tp-read { display: block; width: fit-content; max-width: 100%; font: italic 600 .58em/1.35 "Nunito", system-ui, sans-serif; color: rgba(182, 156, 255, .55); border-left: 3px solid rgba(182, 156, 255, .3); padding: 2px 0 2px 10px; margin: 0 0 .5em; transition: color .3s, border-color .3s; }
+.tp-hold { display: block; width: fit-content; font: 700 .6em/1.2 "Nunito", system-ui, sans-serif; color: #ffb4a8; background: rgba(255, 120, 100, .1); border: 1px dashed rgba(255, 140, 120, .5); border-radius: 999px; padding: 5px 12px; margin: 0 0 .7em; }
+.tp-hold.live { color: #fff; background: #d9534f; border: 1px solid #ff8a80; font-size: .9em; box-shadow: 0 0 22px rgba(217, 83, 79, .5); animation: tpPulse 1s ease-in-out infinite; }
+.tp-hold.done { opacity: .4; border-style: solid; }
+.tp-hold.done::after { content: ' ✓'; }
+@keyframes tpPulse { 50% { transform: scale(1.04); } }
+.tp-p.now.wait { color: rgba(251, 238, 230, .35); }
+.tp-p.now.go::before { content: '▶ Go'; display: block; width: fit-content; font: 800 .6em/1 "Nunito", system-ui, sans-serif; color: #12301c; background: #7be0a0; border-radius: 999px; padding: 5px 12px; margin-bottom: .4em; }
 .tp-read.now { color: rgba(205, 188, 255, .8); }
 .tp-read.next { color: #d9ccff; border-left-color: #b69cff; background: rgba(182, 156, 255, .1); border-radius: 0 8px 8px 0; padding-right: 10px; }
 .tp-cue.done::after { content: ' ✓'; }

@@ -25,10 +25,11 @@
     // Generated beats (drums, 808 bass, keys): action without rock.
     weekend: { label: '😎 Weekend beat (smooth R&B)', beat: 'weekend', bpm: 84, swing: 0.12, vol: 0.19,
       keys: [[60, 63, 65, 68], [58, 62, 63, 67], [56, 60, 63, 67], [58, 61, 65, 68]], bass: [37, 36, 41, 39] },
-    battle: { label: '🔥 Battle beat (hard trap)', beat: 'battle', bpm: 140, swing: 0, vol: 0.18,
-      keys: [[60, 63, 67, 72], [60, 63, 68, 72], [60, 65, 68, 72], [59, 62, 67, 71]], bass: [36, 44, 41, 43] },
-    stealth: { label: '🕶️ Stealth (tense, creeping)', beat: 'stealth', bpm: 96, swing: 0.06, vol: 0.2,
-      keys: [[57, 60, 64], [57, 60, 65], [56, 60, 64], [56, 59, 64]], bass: [33, 29, 32, 28] },
+    // dark: C minor leaning on the flat second (Db), the sound of something bad coming
+    battle: { label: '🔥 Battle beat (dark trap)', beat: 'battle', bpm: 140, swing: 0, vol: 0.18,
+      keys: [[48, 51, 55, 60], [49, 53, 56, 61], [48, 51, 55, 58], [47, 50, 53, 56]], bass: [36, 37, 36, 35] },
+    stealth: { label: '🕶️ Stealth (dark, creeping)', beat: 'stealth', bpm: 92, swing: 0.04, vol: 0.2,
+      keys: [[45, 48, 52], [46, 49, 52], [45, 48, 51], [44, 47, 51]], bass: [33, 34, 33, 32] },
   };
   const VOICE = {
     giant: '🗣️ Giant / deep', fairy: '🧚 Tiny / fairy', hall: '🏰 Big hall / cave', dream: '💭 Dreamy echo', phone: '📞 Phone / old radio', whisper: '🤫 Close whisper',
@@ -452,6 +453,13 @@
         const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; f.connect(out); f.connect(wet);
         for (const n of notes) for (const d of [-7, 7]) { const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + dur * 0.4); g.gain.linearRampToValueAtTime(0, at + dur * 1.05); g.connect(f); osc('sawtooth', hz(n - 12), at, dur * 1.1, g).detune.value = d; }
       };
+      // A cinematic "braam": a low brass-like swell that opens up and closes again.
+      const braam = (root, at, dur) => {
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 2; f.frequency.setValueAtTime(150, at); f.frequency.linearRampToValueAtTime(1100, at + dur * 0.3); f.frequency.exponentialRampToValueAtTime(180, at + dur);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.13, at + 0.25); g.gain.linearRampToValueAtTime(0, at + dur); f.connect(g); g.connect(out); g.connect(wet);
+        for (const [n, d] of [[root - 12, -9], [root - 12, 9], [root - 5, 0], [root, -5]]) osc('sawtooth', hz(n), at, dur, f).detune.value = d;
+      };
+      const tom = (at, v = 1) => { const g = ctx.createGain(); env(g, at, 0.5 * v, 0.003, 0.4); g.connect(out); const o = osc('sine', 110, at, 0.45, g); o.frequency.exponentialRampToValueAtTime(55, at + 0.3); nz(at, 0.05, 'lowpass', 900, 0.2 * v, 0.05); };
       const P = {
         weekend: { k: [0, 7, 10], c: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14] },
         battle: { k: [0, 10], k2: [0, 3, 10, 13], c: [8], h: [0, 2, 4, 6, 8, 10, 12, 14] },
@@ -474,8 +482,10 @@
             if (Math.random() < 0.7) for (let r = 1; r < n * 2; r++) hat(at(rollAt) + r * (2 * S / (n * 2)), 0.4 + r * 0.05);
             if (bar % 4 === 3) hat(at(14), 0.8, true);
             // the arpeggio, up and down the chord, resting for two bars in every eight
-            if (bar % 8 < 6) { const seq = [0, 1, 2, 3, 2, 1, 2, 3]; for (let st = 0; st < 16; st++) pluck(keys[seq[st % 8]] + (st >= 8 && bar % 2 ? 12 : 0), at(st), 0.035, st % 2 ? 0.3 : -0.3); }
+            if (bar % 8 < 6) { const seq = [0, 1, 2, 3, 2, 1, 2, 3]; for (let st = 0; st < 16; st++) pluck(keys[seq[st % 8]] + 12 + (st >= 8 && bar % 2 ? 12 : 0), at(st), 0.032, st % 2 ? 0.3 : -0.3); }
             drone(keys.slice(0, 3), next, 16 * S, 0.018);
+            if (bar % 4 === 0 && !intro) braam(m.bass[i] + 12, next, 16 * S * 1.6);
+            if (bar % 4 === 3) [12, 13.5, 14, 15].forEach((st, k) => tom(at(st), 0.6 + k * 0.15));
           } else if (kind === 'weekend') {
             ep(keys, at(0), S * 6, 0.05);
             if (Math.random() < 0.7) ep(keys, at(10), S * 4, 0.035);
@@ -484,6 +494,9 @@
             if (bar % 4 === 3) hat(at(15), 0.5, true);
           } else {
             drone(keys, next, 16 * S, 0.03);
+            // a low, muted pulse underneath, like a ticking clock, and a dark swell every four bars
+            for (let st = 0; st < 16; st += 2) { const g = ctx.createGain(); env(g, at(st), st % 8 ? 0.05 : 0.09, 0.005, S * 1.5); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 320; f.connect(g).connect(out); osc('sawtooth', hz(root + 12), at(st), S * 1.8, f); }
+            if (bar % 4 === 0) braam(root + 12, next, 16 * S * 2);
             for (const st of [2, 9]) if (Math.random() < 0.6) pluck(keys[Math.floor(Math.random() * keys.length)] + 12, at(st), 0.03, (Math.random() - 0.5) * 0.8);
           }
           next += 16 * S; bar++;
