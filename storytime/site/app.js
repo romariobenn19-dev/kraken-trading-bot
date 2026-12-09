@@ -468,6 +468,8 @@ async function askMic() {
   checkMic();
 }
 $('noiseOn').checked = store.get('st_noise') === '1';
+$('tightOn').checked = store.get('st_tight') !== '0';
+$('tightOn').onchange = () => store.set('st_tight', $('tightOn').checked ? '1' : '0');
 $('enhOn').checked = store.get('st_enh') !== '0';
 $('enhOn').onchange = () => { store.set('st_enh', $('enhOn').checked ? '1' : '0'); enhancedCache = null; };
 $('noiseOn').onchange = () => store.set('st_noise', $('noiseOn').checked ? '1' : '0');
@@ -550,6 +552,9 @@ function parseScript(text) {
     // [read: fast and punchy] is a note to the reader, shown on the teleprompter only
     const rd = /^\[\s*(?:read|tip|how)\s*:\s*(.+?)\s*\]$/i.exec(l);
     if (rd) { flush(); items.push({ kind: 'tip', text: rd[1] }); continue; }
+    // [pause: 2] holds the reading for that many seconds (a countdown shows), e.g. to let a gunshot land
+    const ps = /^\[\s*(?:pause|hold)\s*:?\s*([\d.]+)\s*s?\s*\]$/i.exec(l);
+    if (ps) { flush(); items.push({ kind: 'pause', secs: Math.min(10, Math.max(0.3, Number(ps[1]) || 1)) }); continue; }
     const m = /^\[\s*(music|sound|voice)\s*:\s*([a-z ]+?)\s*\]$/i.exec(l) || (/^\[\s*\/\s*voice\s*\]$/i.test(l) ? [l, 'voice', 'off'] : null);
     if (m) {
       flush();
@@ -581,7 +586,8 @@ function tpRender() {
     const el = document.createElement('div');
     if (it.kind === 'para') {
       const isNow = i === paras[tp.cur];
-      el.className = 'tp-p' + (style ? ' verse' : '') + (isNow ? ' now' : paras.indexOf(i) >= 0 && paras.indexOf(i) < tp.cur ? ' past' : '');
+      el.className = 'tp-p' + (style ? ' verse' : '') + (isNow ? (tp.hold ? ' now wait' : ' now') : paras.indexOf(i) >= 0 && paras.indexOf(i) < tp.cur ? ' past' : '');
+      if (isNow && tp.go) el.classList.add('go');
       if (!style) el.textContent = it.text;
       else it.lines.forEach((ln, k) => {
         const row = document.createElement('div');
@@ -597,28 +603,58 @@ function tpRender() {
       const nextUp = i > from && i < to, onNow = tp.cur >= 0 && i < paras[tp.cur] && !tp.script.items.slice(i + 1, paras[tp.cur]).some((x) => x.kind === 'para' || x.kind === 'tip');
       el.className = 'tp-read' + (nextUp ? ' next' : onNow ? ' now' : '');
       el.textContent = `🎬 ${it.text}`;
+    } else if (it.kind === 'pause') {
+      const live = tp.hold && tp.hold.items.includes(i);
+      el.className = 'tp-hold' + (live ? ' live' : tp.times[i] != null ? ' done' : '');
+      el.textContent = live ? `⏸ Hold… ${Math.max(0, (tp.hold.until - Date.now()) / 1000).toFixed(1)}` : `⏸ Stop reading, hold ${it.secs}s`;
+      if (live) el.id = 'tpHoldNow';
     } else {
       el.className = 'tp-cue';
-      el.textContent = it.type === 'music' ? (it.value === 'off' ? '🔇 music stops' : `🎵 ${Stage.MOODS[it.value]}`) : it.type === 'sfx' ? Stage.SFX[it.value] : it.value === 'off' ? '🎭 voice back to normal' : `🎭 ${Stage.VOICE[it.value]}`;
+      const held = tp.script.items.slice(i + 1).find((x) => x.kind !== 'cue' && x.kind !== 'tip');
+      const under = it.type !== 'voice' && !(held && held.kind === 'pause');
+      el.textContent = (it.type === 'music' ? (it.value === 'off' ? '🔇 music stops' : `🎵 ${Stage.MOODS[it.value]}`) : it.type === 'sfx' ? Stage.SFX[it.value] : it.value === 'off' ? '🎭 voice back to normal' : `🎭 ${Stage.VOICE[it.value]}`) + (under ? ' · keep reading' : '');
       if (tp.times[i] != null) el.classList.add('done');
     }
     box.append(el);
   });
-  const now = box.querySelector('.tp-l.on') || box.querySelector('.tp-p.now');
+  const now = box.querySelector('#tpHoldNow') || box.querySelector('.tp-l.on') || box.querySelector('.tp-p.now');
   if (now) box.scrollTo({ top: now.offsetTop - box.clientHeight * 0.3, behavior: 'smooth' });
 }
-/** Give every marker between the current paragraph and the next one the time t. */
+/**
+ * Give every marker between the current paragraph and the next one the time t; anything after a
+ * [pause] lands once the hold is over. Returns the holds passed: { secs, items }.
+ */
 function tpStamp(t, uptoParaIdx) {
   const paras = tpParas(), from = tp.cur < 0 ? 0 : paras[tp.cur] + 1, to = uptoParaIdx >= paras.length ? tp.script.items.length : paras[uptoParaIdx];
-  for (let i = from; i < to; i++) if (tp.script.items[i].kind === 'cue' && tp.times[i] == null) tp.times[i] = Math.round(t * 10) / 10;
+  let off = 0; const held = [];
+  for (let i = from; i < to; i++) {
+    const it = tp.script.items[i];
+    if ((it.kind === 'cue' || it.kind === 'pause') && tp.times[i] == null) tp.times[i] = Math.round((t + off) * 10) / 10;
+    if (it.kind === 'pause') { off += it.secs; held.push(i); }
+  }
+  return { secs: off, items: held };
 }
+/** The countdown while he holds (for a gunshot to land, a beat of silence...), then "go". */
+function tpHold(h) {
+  clearInterval(tp.holdTimer); clearTimeout(tp.goTimer);
+  tp.hold = { until: Date.now() + h.secs * 1000, items: h.items }; tp.go = false;
+  tpRender();
+  tp.holdTimer = setInterval(() => {
+    const left = (tp.hold.until - Date.now()) / 1000, el = document.getElementById('tpHoldNow');
+    if (left > 0) { if (el) el.textContent = `⏸ Hold… ${left.toFixed(1)}`; return; }
+    clearInterval(tp.holdTimer); tp.hold = null; tp.go = true; tpRender();
+    tp.goTimer = setTimeout(() => { tp.go = false; const g = document.querySelector('.tp-p.go'); if (g) g.classList.remove('go'); }, 1200);
+  }, 100);
+}
+function tpHoldClear() { clearInterval(tp.holdTimer); clearTimeout(tp.goTimer); tp.hold = null; tp.go = false; }
 function tpAdvance() {
-  if (!tp.script || !rec || rec.state !== 'recording') return;
+  if (!tp.script || !rec || rec.state !== 'recording' || tp.hold) return;
   const paras = tpParas();
   if (tp.script.style && tp.cur >= 0 && tp.line < tp.script.items[paras[tp.cur]].lines.length - 1) { tp.line++; tpRender(); return; }
   if (tp.cur >= paras.length - 1) return;
-  tpStamp(elapsed() / 1000, tp.cur + 1);
-  tp.cur++; tp.line = 0; tp.verseStart = elapsed() / 1000; tpRender();
+  const t = elapsed() / 1000, h = tpStamp(t, tp.cur + 1);
+  tp.cur++; tp.line = 0; tp.verseStart = t + h.secs; // a retake doesn't cut out the hold
+  if (h.secs > 0) tpHold(h); else tpRender();
 }
 $('prompter').onclick = tpAdvance;
 $('prompter').onkeydown = (e) => { if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); tpAdvance(); } };
@@ -626,6 +662,7 @@ $('tpBack').onclick = () => {
   if (!tp.script) return;
   if (tp.script.style && tp.line > 0) { tp.line--; tpRender(); return; }
   if (tp.cur <= 0) return;
+  tpHoldClear();
   const paras = tpParas();
   for (let i = paras[tp.cur - 1] + 1; i < paras[tp.cur]; i++) tp.times[i] = null; // those markers get placed again
   tp.cur--; tp.line = 0; tpRender();
@@ -648,7 +685,7 @@ const afterCuts = (cuts) => (t) => { let d = 0; for (const [a, b] of cuts) { if 
 function tpLabels() {
   const st = tp.script && tp.script.style;
   $('tpBack').textContent = st ? '◂ Back a line' : '◂ Back a paragraph';
-  $('tpHint').textContent = st ? 'Tap the text after each line. Slipped up? Tap ↺ and read the verse again; the slip is cut out.' : 'Tap the text when you finish a paragraph. Slipped up? Tap ↺ and read it again; the slip is cut out.';
+  $('tpHint').textContent = st ? 'Tap the text after each line. Slipped up? Tap ↺ and read the verse again; the slip is cut out.' : 'Keep reading straight through each part, then tap. Only stop where ⏸ counts you down. Slipped up? Tap ↺ and read it again; the slip is cut out.';
   $('tpRedo').textContent = st === 'poem' ? '↺ Read this verse again' : '↺ Read this part again';
 }
 $('tpBigger').onclick = () => { tp.size = Math.min(44, tp.size + 2); store.set('st_tpsize', String(tp.size)); tpRender(); };
@@ -730,16 +767,30 @@ $('recBtn').onclick = async () => {
     stream.getTracks().forEach((t) => t.stop()); stopMeter();
     recDur = elapsed() / 1000; recBlob = new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' });
     if (tp.script) tpStamp(recDur, tp.cur + 1); // markers after the last paragraph read (e.g. "music stops") land at the end
+    if (tp.script) tpHoldClear();
+    const remap = (map) => { tp.times = tp.times.map((t) => (t == null ? t : map(t))); recDur = map(recDur); };
+    const said = [];
     if (tp.script && tp.cuts.length && window.Enhance && Enhance.splice) {
       $('pubMsg').textContent = `✂️ Taking out ${tp.cuts.length} retake${tp.cuts.length > 1 ? 's' : ''}…`;
       try {
         const map = afterCuts(tp.cuts);
-        recBlob = await Enhance.splice(recBlob, tp.cuts);
-        tp.times = tp.times.map((t) => (t == null ? t : map(t))); recDur = map(recDur);
-        toast(`✂️ ${tp.cuts.length} slip${tp.cuts.length > 1 ? 's' : ''} cut out`, 3500);
+        recBlob = await Enhance.splice(recBlob, tp.cuts); remap(map);
+        said.push(`${tp.cuts.length} slip${tp.cuts.length > 1 ? 's' : ''} cut out`);
       } catch (e) { toast(`Couldn't cut the retakes out (${e.message}); the full take is kept.`, 6000); }
-      $('pubMsg').textContent = ''; tp.cuts = [];
+      tp.cuts = [];
     }
+    // Then the long silences (stopping to find the place, the gap either side of a retake) are
+    // shortened to a breath, so the reading flows. The timed holds are left exactly as they are.
+    if ($('tightOn').checked && window.Enhance && Enhance.gaps) {
+      $('pubMsg').textContent = '✂️ Smoothing out the long pauses…';
+      try {
+        const holds = tp.script ? tp.script.items.map((it, i) => (it.kind === 'pause' && tp.times[i] != null ? [tp.times[i] - 0.4, tp.times[i] + it.secs + 0.8] : null)).filter(Boolean) : [];
+        const g = await Enhance.gaps(recBlob, { protect: holds });
+        if (g.length) { const map = afterCuts(g); recBlob = await Enhance.splice(recBlob, g); remap(map); said.push(`${g.length} long pause${g.length > 1 ? 's' : ''} smoothed`); }
+      } catch { /* keep it as it is */ }
+    }
+    $('pubMsg').textContent = '';
+    if (said.length) toast(`✂️ ${said.join(', ')}`, 4000);
     if (tp.script) {
       recCues = tpCues(recDur);
       if (recCues.length) toast(`${recCues.length} music, sound and voice moments placed for you ✨`, 4500);
@@ -750,7 +801,7 @@ $('recBtn').onclick = async () => {
     $('recBtn').classList.remove('hidden', 'live'); $('recBtn').disabled = true; $('pauseBtn').classList.add('hidden'); $('stopBtn').classList.add('hidden');
   };
   rec.start(1000);
-  if (tp.script) { tp.cur = -1; tp.line = 0; tp.times = []; tp.cuts = []; tp.verseStart = 0; tpStamp(0, 0); tp.cur = 0; tpRender(); $('prompter').focus(); }
+  if (tp.script) { tpHoldClear(); tp.cur = -1; tp.line = 0; tp.times = []; tp.cuts = []; tp.verseStart = 0; const h0 = tpStamp(0, 0); tp.cur = 0; tp.verseStart = h0.secs; if (h0.secs > 0) tpHold(h0); else tpRender(); $('prompter').focus(); }
   $('recBtn').classList.add('hidden'); $('pauseBtn').classList.remove('hidden'); $('stopBtn').classList.remove('hidden');
   $('pauseBtn').textContent = 'Pause'; $('afterRec').classList.add('hidden'); $('preview').classList.add('hidden');
   clearInterval(recTimer); recTimer = setInterval(() => { $('recTime').textContent = fmt(elapsed() / 1000); }, 250);
@@ -1110,7 +1161,7 @@ function start() {
 window.addEventListener('online', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('library') && !$('library').classList.contains('hidden')) refresh(true); });
 // ---- Updates: check whenever the app is opened or brought back, and switch to the new version -------
-const APP_VERSION = 28; // keep in step with CACHE in sw.js
+const APP_VERSION = 29; // keep in step with CACHE in sw.js
 $('appVer').textContent = `Story Time · version ${APP_VERSION}`;
 const busyNow = () => (rec && rec.state !== 'inactive') || (audio && !audio.paused) || !edEl.paused || !$('editor').classList.contains('hidden');
 $('updGo').onclick = () => location.reload();

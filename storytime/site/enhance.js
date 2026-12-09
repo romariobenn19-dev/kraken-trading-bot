@@ -226,5 +226,30 @@
     });
     return save(out);
   }
-  window.Enhance = { run, splice, _denoiseAI: (x) => denoiseAI(x) };
+  /**
+   * The long silences in a recording (where he stopped to find his place, or after a retake), as
+   * [from, to] seconds to cut so each is left at about `keep` seconds: a natural breath. Silence at
+   * the very start and end, and anything inside a `protect` window (the timed holds), is left alone.
+   */
+  async function gaps(blob, { min = 1.1, keep = 0.6, protect = [] } = {}) {
+    const x = await decode(blob), W = Math.round(0.02 * RATE), n = Math.floor(x.length / W);
+    if (n < 10) return [];
+    const db = new Float32Array(n);
+    for (let f = 0; f < n; f++) { let e = 0; for (let i = f * W; i < (f + 1) * W; i++) e += x[i] * x[i]; db[f] = 10 * Math.log10(e / W + 1e-12); }
+    const sorted = Float32Array.from(db).sort(), floor = sorted[Math.floor(n * 0.1)], peak = sorted[Math.floor(n * 0.98)];
+    const thr = floor + Math.max(6, (peak - floor) * 0.3);
+    const loud = Array.from(db, (v) => v > thr);
+    // a click or a bump under 80 ms isn't speech
+    for (let f = 0; f < n;) { if (!loud[f]) { f++; continue; } let e = f; while (e < n && loud[e]) e++; if (e - f < 4) for (let k = f; k < e; k++) loud[k] = false; f = e; }
+    const sec = W / RATE, cuts = [];
+    for (let f = 0; f < n;) {
+      if (loud[f]) { f++; continue; }
+      let e = f; while (e < n && !loud[e]) e++;
+      const a = f * sec, b = e * sec;
+      if (f > 0 && e < n && b - a > min && !protect.some(([p, q]) => p < b && q > a)) cuts.push([a + keep * 0.55, b - keep * 0.45]);
+      f = e;
+    }
+    return cuts;
+  }
+  window.Enhance = { run, splice, gaps, _denoiseAI: (x) => denoiseAI(x) };
 })();

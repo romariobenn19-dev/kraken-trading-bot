@@ -56,3 +56,9 @@ A picture with the same name becomes its cover, and a text file with the same na
   `setup` (it adds the Music and data folders; your codes stay the same), then **Deploy → Manage deployments →
   ✏️ → Version: New version → Deploy** (that keeps the same link). Stories you already published keep working.
 - The app itself is hosted free on GitHub Pages (branch `storytime-site`).
+
+Script extras for reading: `[read: slow and soft]` shows a reading direction on the teleprompter (never recorded);
+`[pause: 2]` makes him hold for 2 seconds with a countdown (e.g. to let a gunshot land) before the next part lights up
+with "Go". Sounds and music with no pause after them are marked "keep reading" and play under his voice. With
+"Smooth out long pauses" on, long accidental silences (losing his place, the gap around a retake) are trimmed to a
+natural breath when he finishes; the timed holds are left exactly as they are.
