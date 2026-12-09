@@ -671,6 +671,7 @@ $('tpBack').onclick = () => {
 // The cut is taken out of the recording when you stop; music and effects stay in time.
 $('tpRedo').onclick = () => {
   if (!tp.script || !rec || rec.state === 'inactive' || tp.cur < 0) { toast('This works while you are recording from a script.'); return; }
+  if (tp.hold) { toast('Hold for the countdown, then read it again after ▶ Go.', 2500); return; }
   const t = elapsed() / 1000;
   if (t - tp.verseStart < 0.4) return;
   tp.cuts.push([tp.verseStart, t]); tp.verseStart = t; tp.line = 0;
@@ -1161,7 +1162,7 @@ function start() {
 window.addEventListener('online', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('library') && !$('library').classList.contains('hidden')) refresh(true); });
 // ---- Updates: check whenever the app is opened or brought back, and switch to the new version -------
-const APP_VERSION = 29; // keep in step with CACHE in sw.js
+const APP_VERSION = 30; // keep in step with CACHE in sw.js
 $('appVer').textContent = `Story Time · version ${APP_VERSION}`;
 const busyNow = () => (rec && rec.state !== 'inactive') || (audio && !audio.paused) || !edEl.paused || !$('editor').classList.contains('hidden');
 $('updGo').onclick = () => location.reload();
