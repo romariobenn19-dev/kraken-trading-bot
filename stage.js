@@ -22,6 +22,13 @@
     // A music box in waltz time, with tiny twinkles all around and a soft hum underneath.
     lullaby: { label: '🌟 Lullaby (music box)', box: true, beat: 0.92, vol: 0.5 },
     adventure: { label: '⛵ Adventure', chords: [[50, 54, 57, 62], [45, 49, 52, 57], [47, 50, 54, 59], [43, 47, 50, 55]], bar: 4, cut: 2000, notes: 0.6, oct: 74, vol: 0.55, pulse: true },
+    // Generated beats (drums, 808 bass, keys): action without rock.
+    weekend: { label: '😎 Weekend beat (smooth R&B)', beat: 'weekend', bpm: 84, swing: 0.12, vol: 0.19,
+      keys: [[60, 63, 65, 68], [58, 62, 63, 67], [56, 60, 63, 67], [58, 61, 65, 68]], bass: [37, 36, 41, 39] },
+    battle: { label: '🔥 Battle beat (hard trap)', beat: 'battle', bpm: 140, swing: 0, vol: 0.18,
+      keys: [[60, 63, 67, 72], [60, 63, 68, 72], [60, 65, 68, 72], [59, 62, 67, 71]], bass: [36, 44, 41, 43] },
+    stealth: { label: '🕶️ Stealth (tense, creeping)', beat: 'stealth', bpm: 96, swing: 0.06, vol: 0.2,
+      keys: [[57, 60, 64], [57, 60, 65], [56, 60, 64], [56, 59, 64]], bass: [33, 29, 32, 28] },
   };
   const VOICE = {
     giant: '🗣️ Giant / deep', fairy: '🧚 Tiny / fairy', hall: '🏰 Big hall / cave', dream: '💭 Dreamy echo', phone: '📞 Phone / old radio', whisper: '🤫 Close whisper',
@@ -31,6 +38,8 @@
   const SFX = {
     thunder: '⛈️ Thunder', rain: '🌧️ Rain begins', wind: '🌬️ Wind', waves: '🌊 Waves', heartbeat: '💓 Heartbeat', knock: '🚪 Knock knock',
     chimes: '🔔 Chimes', footsteps: '👣 Footsteps', birds: '🐦 Birdsong',
+    rifle: '🔫 Rifle bursts', pistol: '🔫 Pistol shots', sniper: '🎯 Sniper shot', explosion: '💥 Explosion / grenade',
+    reload: '🔄 Reload', whizz: '💨 Bullets flying past', firefight: '⚔️ Distant firefight', plane: '✈️ Plane engine', smoke: '🌫️ Smoke grenade',
   };
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -289,7 +298,7 @@
       if (!mood) return;
       this.musicBus.gain.setTargetAtTime(this.musicGain(), now, 0.8);
       const m = MOODS[mood] || MOODS.cosy;
-      this.music = String(mood).startsWith('track:') ? this.track(mood.slice(6)) : m.box ? this.musicBox(m) : this.synth(m);
+      this.music = String(mood).startsWith('track:') ? this.track(mood.slice(6)) : m.box ? this.musicBox(m) : m.beat ? this.beat(m) : this.synth(m);
     }
     /** A real music file (from his Drive "Music" folder), looped softly. */
     track(id) {
@@ -393,6 +402,104 @@
       };
     }
 
+    /**
+     * A beat: kick, clap, hi-hats, 808 bass and keys on a 16-step grid. 'weekend' is a smooth R&B groove
+     * (electric piano chords), 'battle' a hard half-time trap beat (hat rolls, a synth arpeggio), 'stealth'
+     * a sparse, creeping one (rim clicks, a low drone).
+     */
+    beat(m) {
+      const ctx = this.ctx, out = ctx.createGain(); out.gain.value = 0; out.connect(this.musicBus);
+      out.gain.setTargetAtTime(m.vol, ctx.currentTime, 0.8);
+      const wet = ctx.createGain(); wet.gain.value = 0.35; wet.connect(this.reverbBus);
+      const NB = noiseBuf(ctx, 1), S = 60 / m.bpm / 4, kind = m.beat;
+      // A touch of saturation on the bass, so it's heard on phone speakers too.
+      const sat = ctx.createWaveShaper(), c = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 2.5) / Math.tanh(2.5); }
+      sat.curve = c; const satG = ctx.createGain(); satG.gain.value = 0.55; sat.connect(satG).connect(out);
+      const env = (g, at, v, a, d) => { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + a); g.gain.exponentialRampToValueAtTime(0.0005, at + a + d); };
+      const nz = (at, dur, type, freq, v, d, q = 0.7) => {
+        const s = ctx.createBufferSource(); s.buffer = NB; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+        const g = ctx.createGain(); env(g, at, v, 0.002, d); s.connect(f).connect(g).connect(out); s.start(at, Math.random() * 0.7, dur); return g;
+      };
+      const osc = (type, f, at, dur, dest) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(dest); o.start(at); o.stop(at + dur + 0.05); return o; };
+      const kick = (at, v = 1) => {
+        const g = ctx.createGain(); env(g, at, 0.9 * v, 0.002, 0.32); g.connect(out);
+        const o = osc('sine', 150, at, 0.4, g); o.frequency.setValueAtTime(160, at); o.frequency.exponentialRampToValueAtTime(48, at + 0.12);
+        nz(at, 0.02, 'highpass', 3000, 0.25 * v, 0.012);
+      };
+      const clap = (at, v = 1) => { for (const o of [0, 0.011, 0.023]) nz(at + o, 0.03, 'bandpass', 1400, 0.5 * v, 0.02, 1.2); nz(at + 0.03, 0.25, 'bandpass', 1500, 0.35 * v, 0.16, 1).connect(wet); };
+      const rim = (at, v = 1) => { const g = ctx.createGain(); env(g, at, 0.25 * v, 0.001, 0.05); g.connect(out); osc('triangle', 820, at, 0.07, g); nz(at, 0.02, 'bandpass', 2500, 0.2 * v, 0.015, 2); };
+      const hat = (at, v = 1, open = false) => nz(at, open ? 0.35 : 0.06, 'highpass', 7500, 0.16 * v, open ? 0.22 : 0.035);
+      const bass = (at, n, dur, glide) => {
+        const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.55, at + 0.01); g.gain.setTargetAtTime(0.0001, at + dur * 0.6, dur * 0.25); g.connect(sat);
+        const o = osc('sine', hz(n), at, dur + 0.3, g); if (glide) { o.frequency.setValueAtTime(hz(n), at + dur * 0.55); o.frequency.exponentialRampToValueAtTime(hz(glide), at + dur * 0.8); }
+      };
+      // Electric piano: a soft sine with a bell-ish overtone, gentle tremolo, warm filter.
+      const ep = (notes, at, dur, v = 0.05) => {
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400; f.connect(out); f.connect(wet);
+        for (const n of notes) {
+          const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.006); g.gain.setTargetAtTime(v * 0.35, at + 0.05, 0.3); g.gain.setTargetAtTime(0.0001, at + dur, 0.15); g.connect(f);
+          osc('sine', hz(n), at, dur + 0.6, g).detune.value = (Math.random() - 0.5) * 8;
+          const b = ctx.createGain(); b.gain.setValueAtTime(v * 0.5, at); b.gain.exponentialRampToValueAtTime(0.0001, at + 0.5); b.connect(f); osc('sine', hz(n) * 4, at, 0.5, b);
+        }
+      };
+      const pluck = (n, at, v = 0.05, pan = 0) => {
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(3800, at); f.frequency.exponentialRampToValueAtTime(500, at + 0.18);
+        const g = ctx.createGain(); env(g, at, v, 0.003, 0.22); const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        osc('sawtooth', hz(n), at, 0.3, f); f.connect(g); if (p) { p.pan.value = pan; g.connect(p).connect(out); } else g.connect(out); g.connect(wet);
+      };
+      const drone = (notes, at, dur, v = 0.025) => {
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; f.connect(out); f.connect(wet);
+        for (const n of notes) for (const d of [-7, 7]) { const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + dur * 0.4); g.gain.linearRampToValueAtTime(0, at + dur * 1.05); g.connect(f); osc('sawtooth', hz(n - 12), at, dur * 1.1, g).detune.value = d; }
+      };
+      const P = {
+        weekend: { k: [0, 7, 10], c: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14] },
+        battle: { k: [0, 10], k2: [0, 3, 10, 13], c: [8], h: [0, 2, 4, 6, 8, 10, 12, 14] },
+        stealth: { k: [0, 11], c: [], r: [8], h: [0, 2, 4, 6, 8, 10, 12, 14, 3, 11] },
+      }[kind];
+      let bar = 0, next = ctx.currentTime + 0.1, alive = true;
+      const schedule = () => {
+        if (!alive) return;
+        while (next < ctx.currentTime + 1.2) {
+          const i = bar % 4, keys = m.keys[i], root = m.bass[i], at = (st) => next + st * S + (st % 2 ? m.swing * S * 2 : 0);
+          const kicks = kind === 'battle' && bar % 2 ? P.k2 : P.k;
+          const intro = bar < 2; // let it come in gently: no kick or bass for the first two bars
+          if (!intro) for (const st of kicks) { kick(at(st)); const nextK = kicks.find((x) => x > st) ?? 16; bass(at(st), root, (nextK - st) * S, kind === 'battle' && st === 13 && i === 3 ? root + 12 : 0); }
+          for (const st of P.c) clap(at(st), intro ? 0.5 : 1);
+          for (const st of P.r || []) rim(at(st));
+          for (const st of P.h) hat(at(st), (st % 4 ? 0.55 : 0.9) * (kind === 'stealth' ? 0.6 : 1));
+          if (kind === 'battle') {
+            // hat rolls: a beat now and then splits into quick triplets or 32nds
+            const rollAt = [6, 14][Math.floor(Math.random() * 2)], n = Math.random() < 0.5 ? 3 : 4;
+            if (Math.random() < 0.7) for (let r = 1; r < n * 2; r++) hat(at(rollAt) + r * (2 * S / (n * 2)), 0.4 + r * 0.05);
+            if (bar % 4 === 3) hat(at(14), 0.8, true);
+            // the arpeggio, up and down the chord, resting for two bars in every eight
+            if (bar % 8 < 6) { const seq = [0, 1, 2, 3, 2, 1, 2, 3]; for (let st = 0; st < 16; st++) pluck(keys[seq[st % 8]] + (st >= 8 && bar % 2 ? 12 : 0), at(st), 0.035, st % 2 ? 0.3 : -0.3); }
+            drone(keys.slice(0, 3), next, 16 * S, 0.018);
+          } else if (kind === 'weekend') {
+            ep(keys, at(0), S * 6, 0.05);
+            if (Math.random() < 0.7) ep(keys, at(10), S * 4, 0.035);
+            // a little melody over the top, sometimes
+            for (const st of [3, 6, 13]) if (Math.random() < 0.35) pluck(keys[Math.floor(Math.random() * keys.length)] + 12, at(st), 0.025, (Math.random() - 0.5) * 0.8);
+            if (bar % 4 === 3) hat(at(15), 0.5, true);
+          } else {
+            drone(keys, next, 16 * S, 0.03);
+            for (const st of [2, 9]) if (Math.random() < 0.6) pluck(keys[Math.floor(Math.random() * keys.length)] + 12, at(st), 0.03, (Math.random() - 0.5) * 0.8);
+          }
+          next += 16 * S; bar++;
+        }
+      };
+      schedule();
+      const timer = setInterval(schedule, 250);
+      return {
+        stop: (when) => {
+          alive = false; clearInterval(timer);
+          out.gain.setTargetAtTime(0, ctx.currentTime, 0.8);
+          setTimeout(() => { out.disconnect(); wet.disconnect(); }, Math.max(0, (when - ctx.currentTime) * 1000) + 3500);
+        },
+      };
+    }
+
     /** Gentle generated music: warm pads changing chord, with soft chime / piano-like notes. */
     synth(m) {
       const ctx = this.ctx, out = ctx.createGain(); out.gain.value = 0; out.connect(this.musicBus);
@@ -459,6 +566,23 @@
         g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, at + dur);
         o.connect(g).connect(out); o.start(at); o.stop(at + dur + 0.05);
       };
+      // One short filtered noise hit, at any time.
+      const burst = (at, dur, type, freq, vol) => {
+        const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx, dur); const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+        const g = ctx.createGain(); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0008, at + dur);
+        s.connect(f).connect(g).connect(out); s.start(at); s.stop(at + dur + 0.02);
+      };
+      // A gunshot: a sharp crack, the bang, a thump of weight, and a short echo behind it.
+      const shotBuf = this.shotBuf || (this.shotBuf = noiseBuf(ctx, 3));
+      const shot = (at, { vol = 0.6, body = 1300, thump = 1, tail = 0.35, tailLen = 0.7, far = false } = {}) => {
+        vol *= 0.55;
+        const hit = (type, freq, v, d, q = 0.8) => { const s = ctx.createBufferSource(); s.buffer = shotBuf; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0006, at + d); s.connect(f).connect(g).connect(out); s.start(at, Math.random() * 2, d + 0.05); };
+        if (!far) hit('highpass', 2500, vol * 0.9, 0.025);
+        hit(far ? 'lowpass' : 'bandpass', body, vol, far ? 0.18 : 0.11);
+        hit('lowpass', far ? 300 : 650, vol * tail, tailLen);
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(140, at); o.frequency.exponentialRampToValueAtTime(45, at + 0.12);
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * 0.8 * thump, at + 0.003); g.gain.exponentialRampToValueAtTime(0.0006, at + 0.18); o.connect(g).connect(out); o.start(at); o.stop(at + 0.2);
+      };
       switch (kind) {
         case 'thunder':
           noise(4.5, 'lowpass', 900, 0.5, (g, f) => { g.setValueAtTime(0, now); g.linearRampToValueAtTime(1, now + 0.08); g.exponentialRampToValueAtTime(0.4, now + 0.6); g.linearRampToValueAtTime(0.6, now + 1.1); g.exponentialRampToValueAtTime(0.001, now + 4.4); f.setValueAtTime(1400, now); f.exponentialRampToValueAtTime(120, now + 3); });
@@ -486,6 +610,54 @@
           break;
         case 'birds':
           for (let i = 0; i < 7; i++) { const at = now + i * 0.35 + Math.random() * 0.2; tone(2600 + Math.random() * 900, at, 0.12, 0.08, 'sine', 1.35); }
+          break;
+        case 'rifle': // two bursts, then brass tinkling down
+          [0, 0.07, 0.14, 0.21, 0.28, 0.35, 0.42, 0.49, 0.56, 1.1, 1.17, 1.24, 1.31, 1.38, 1.45].forEach((t) => shot(now + t, { vol: 0.5 + Math.random() * 0.15, body: 1300 }));
+          for (let i = 0; i < 4; i++) tone(4200 + Math.random() * 2000, now + 0.6 + i * 0.25 + Math.random() * 0.1, 0.08, 0.03, 'sine');
+          break;
+        case 'pistol':
+          [0, 0.33, 0.62].forEach((t) => shot(now + t, { vol: 0.55, body: 1900, tail: 0.25 }));
+          break;
+        case 'sniper':
+          shot(now, { vol: 0.9, body: 800, thump: 1.4, tail: 0.7, tailLen: 2.6 });
+          [1.1, 1.35, 1.7].forEach((t, i) => tone(i === 1 ? 900 : 1500, now + t, 0.05, 0.12, 'square', 0.7)); // the bolt
+          break;
+        case 'explosion': {
+          tone(90, now, 1.4, 0.5, 'sine', 0.3);
+          noise(3.2, 'lowpass', 1600, 0.6, (g, f) => { g.setValueAtTime(0, now); g.linearRampToValueAtTime(0.55, now + 0.02); g.exponentialRampToValueAtTime(0.001, now + 3.1); f.setValueAtTime(2600, now); f.exponentialRampToValueAtTime(90, now + 2.5); });
+          for (let i = 0; i < 9; i++) { const at = now + 0.4 + Math.random() * 1.6; burst(at, 0.03, 'bandpass', 1500 + Math.random() * 2500, 0.08 + Math.random() * 0.08); } // debris
+          break;
+        }
+        case 'reload':
+          burst(now, 0.03, 'bandpass', 2600, 0.35); tone(700, now, 0.05, 0.12, 'square', 0.8); // mag out
+          burst(now + 0.15, 0.25, 'bandpass', 1800, 0.06);
+          burst(now + 0.55, 0.04, 'bandpass', 2200, 0.5); tone(520, now + 0.55, 0.06, 0.15, 'square', 0.8); // mag in
+          burst(now + 0.9, 0.08, 'bandpass', 3200, 0.3); burst(now + 1.02, 0.04, 'bandpass', 2400, 0.5); tone(600, now + 1.02, 0.05, 0.14, 'square', 0.7); // charging handle
+          break;
+        case 'whizz':
+          for (let i = 0; i < 4; i++) {
+            const at = now + i * 0.32 + Math.random() * 0.12, o = ctx.createOscillator(), g = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+            o.type = 'sine'; o.frequency.setValueAtTime(3400, at); o.frequency.exponentialRampToValueAtTime(700, at + 0.18);
+            g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.14, at + 0.06); g.gain.exponentialRampToValueAtTime(0.0008, at + 0.2);
+            o.connect(g); if (p) { p.pan.setValueAtTime(i % 2 ? 0.9 : -0.9, at); p.pan.linearRampToValueAtTime(i % 2 ? -0.9 : 0.9, at + 0.2); g.connect(p).connect(out); } else g.connect(out);
+            o.start(at); o.stop(at + 0.25); burst(at + 0.15, 0.02, 'highpass', 3000, 0.25);
+          }
+          break;
+        case 'firefight': // far away: muffled bursts and the odd boom
+          for (let b = 0; b < 6; b++) { const at = now + b * 1.1 + Math.random() * 0.6, n = 2 + Math.floor(Math.random() * 6); for (let i = 0; i < n; i++) shot(at + i * 0.09, { vol: 0.16, body: 500, thump: 0.3, tail: 0.5, far: true }); }
+          tone(70, now + 3.3, 1.2, 0.3, 'sine', 0.4); tone(65, now + 6.2, 1.2, 0.25, 'sine', 0.4);
+          break;
+        case 'plane': {
+          const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; const g = ctx.createGain();
+          g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.14, now + 1.5); g.gain.linearRampToValueAtTime(0.13, now + 5); g.gain.linearRampToValueAtTime(0, now + 7);
+          for (const fr of [78, 79.5, 156]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(now); o.stop(now + 7.1); }
+          f.connect(g).connect(out);
+          noise(7, 'lowpass', 300, 0.5, (gg) => { gg.setValueAtTime(0, now); gg.linearRampToValueAtTime(0.25, now + 1.5); gg.linearRampToValueAtTime(0, now + 7); });
+          break;
+        }
+        case 'smoke':
+          burst(now, 0.03, 'bandpass', 2500, 0.4); // the pin
+          noise(3.5, 'highpass', 2500, 0.5, (g) => { g.setValueAtTime(0, now); g.setValueAtTime(0, now + 0.5); g.linearRampToValueAtTime(0.25, now + 0.8); g.linearRampToValueAtTime(0, now + 3.4); });
           break;
         default:
       }
