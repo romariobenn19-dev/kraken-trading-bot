@@ -398,7 +398,24 @@ function listenEnd(finished) {
   if (mins === e.mins && !finished) return;
   e.mins = mins; playsSave(s, p);
 }
+/**
+ * Before counting began, her phone only remembered which stories she had opened and how far she got
+ * (her last play). That's turned into a note once, so he knows she did listen, just not how often.
+ */
+async function backfillPlays() {
+  if (isHim() || !cfg().code) return;
+  for (const s of stories) {
+    if (!store.get(`st_seen_${s.id}`)) continue;
+    const p = playsGet(s);
+    if (p.before || store.get(`st_plays_before_${s.id}`)) continue;
+    const pos = Number(store.get(`st_pos_${s.id}`)) || 0, dur = Number(store.get(`st_dur_${s.id}`)) || s.duration || 0;
+    p.before = { finished: !!(dur && pos >= Math.min(dur * 0.95, dur - 5)), mins: Math.round(pos / 6) / 10 };
+    store.set(`st_plays_before_${s.id}`, '1');
+    await playsSave(s, p);
+  }
+}
 async function sendPendingPlays() {
+  await backfillPlays().catch(() => {});
   for (const s of stories) if (store.get(`st_plays_pending_${s.id}`)) {
     try { await writeData(`heart-${s.id}-plays.json`, playsGet(s), { code: cfg().code }); store.del(`st_plays_pending_${s.id}`); } catch { return; }
   }
@@ -575,14 +592,16 @@ async function loadPublished() {
       const t = document.createElement('span'); t.textContent = s.title;
       const h = document.createElement('span'); h.className = 'h'; h.textContent = s.heart ? `💗 ${new Date(s.heart).toLocaleDateString()}` : '';
       const pl = s.plays || { n: 0 }, ls = document.createElement('button'); ls.className = 'listens';
-      ls.textContent = pl.n ? `🎧 ${pl.n === 1 ? 'Listened once' : `Listened ${pl.n} times`}${pl.done ? ` · finished ${pl.done === pl.n ? (pl.n === 1 ? 'it' : 'every time') : pl.done}` : ''} · last ${when(pl.last)}` : '🎧 Not listened to yet';
-      ls.disabled = !pl.n;
+      const bf = pl.before ? `listened before counting started${pl.before.finished ? ' (got to the end)' : pl.before.mins >= 1 ? ` (got ${Math.round(pl.before.mins)} min in)` : ''}` : '';
+      ls.textContent = pl.n ? `🎧 ${pl.n === 1 ? 'Listened once' : `Listened ${pl.n} times`}${pl.done ? ` · finished ${pl.done === pl.n ? (pl.n === 1 ? 'it' : 'every time') : pl.done}` : ''} · last ${when(pl.last)}${bf ? ' · plus' : ''}` : bf ? `🎧 ${bf[0].toUpperCase()}${bf.slice(1)}` : '🎧 Not listened to yet';
+      ls.disabled = !pl.n && !bf;
       const log = document.createElement('div'); log.className = 'listen-log hidden';
       for (const e of (pl.log || []).slice().reverse()) {
         const r = document.createElement('div');
         r.textContent = `${when(e.at)} · ${e.done ? 'listened to the end ✓' : e.mins ? `${e.mins < 1 ? 'under a minute' : `${Math.round(e.mins)} min`}` : 'started'}`;
         log.append(r);
       }
+      if (bf) { const r = document.createElement('div'); r.textContent = `Before counting started: opened it${pl.before.finished ? ' and got to the end ✓' : pl.before.mins >= 1 ? `, got ${Math.round(pl.before.mins)} min in` : ''} (how many times isn't known)`; log.append(r); }
       ls.onclick = () => log.classList.toggle('hidden');
       const fx = document.createElement('button'); fx.className = 'ghost fx'; const nCues = (s.cues || []).filter((c) => c.type !== 'tone' && c.type !== 'mix').length;
       fx.textContent = nCues ? `✨ Edit (${nCues})` : '✨ Music & effects';
@@ -1234,7 +1253,7 @@ function start() {
 window.addEventListener('online', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('library') && !$('library').classList.contains('hidden')) refresh(true); });
 // ---- Updates: check whenever the app is opened or brought back, and switch to the new version -------
-const APP_VERSION = 31; // keep in step with CACHE in sw.js
+const APP_VERSION = 32; // keep in step with CACHE in sw.js
 $('appVer').textContent = `Story Time · version ${APP_VERSION}`;
 const busyNow = () => (rec && rec.state !== 'inactive') || (audio && !audio.paused) || !edEl.paused || !$('editor').classList.contains('hidden');
 $('updGo').onclick = () => location.reload();
