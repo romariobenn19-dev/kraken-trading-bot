@@ -245,8 +245,14 @@
     for (let f = 0; f < n;) {
       if (loud[f]) { f++; continue; }
       let e = f; while (e < n && !loud[e]) e++;
-      const a = f * sec, b = e * sec;
-      if (f > 0 && e < n && b - a > min && !protect.some(([p, q]) => p < b && q > a)) cuts.push([a + keep * 0.55, b - keep * 0.45]);
+      let a = f * sec, b = e * sec;
+      // A timed hold inside this silence stays whole; only the extra silence before or after it
+      // (a pause before the tap, a breath before a retake) is trimmed.
+      for (const [p, q] of protect) {
+        if (p >= b || q <= a) continue;
+        if (q - a <= b - p) a = Math.max(a, q); else b = Math.min(b, p);
+      }
+      if (f > 0 && e < n && b - a > min) cuts.push([a + keep * 0.55, b - keep * 0.45]);
       f = e;
     }
     return cuts;
