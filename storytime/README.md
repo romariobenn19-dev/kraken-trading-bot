@@ -11,9 +11,9 @@ your laptop is off.
   Reading from a script: tap the text as you go (poems step one line at a time, with the rhymes in gold);
   slipped up? Tap **↺ Read this verse again** and the slip is cut out of the recording when you finish.
 - **Music & effects:** on any published story, tap **✨ Music & effects**, play it back, and at the right
-  moments tap 🎵 *Music from here* (moods made live: sleepy, romantic, cosy, magical, mystery, adventure,
+  moments tap 🎵 *Music from here* (moods made live: sleepy, romantic, cosy, magical, mystery, adventure, lullaby, plus beats: weekend R&B, battle trap, stealth;
   or your own songs), 🎭 *Voice effect from here* (giant, fairy, big hall, dreamy echo, phone/radio, close
-  whisper, velvet, pillow talk, dreamy glow, floating haze, mountain echo, underwater, robot, ghostly; each has its own strength slider) or 💥 *Sound here* (thunder, rain, wind, waves, heartbeat, knock, chimes, footsteps, birds).
+  whisper, velvet, pillow talk, dreamy glow, floating haze, mountain echo, underwater, robot, ghostly; each has its own strength slider) or 💥 *Sound here* (thunder, rain, wind, waves, heartbeat, knock, chimes, footsteps, birds, rifle, pistol, sniper, explosion, reload, bullets flying past, distant firefight, plane, smoke grenade).
   The *Your voice* slider makes your whole voice softer and warmer, or crisper and sharper. The *Music volume* slider sets how loud the background music is for that story.
   **Save for her** and she hears it all in time with your voice. Real songs: put music files in the
   **Music** folder inside your Story Time folder in Google Drive.
