@@ -527,6 +527,7 @@ async function loadPublished() {
 // ---- Teleprompter: read a story script while recording; its markers become the music & effects ----
 // Script format: "# Title", an optional line about it, paragraphs separated by blank lines, and markers on
 // their own lines between paragraphs: [music: cosy] [sound: rain] [voice: dream] ... [voice: off].
+// [read: slow and soft] is a reading direction, shown on the teleprompter only.
 // {her} and {him} become your names, {dog} her dog's.
 // [poem] (or [lines]) on its own line keeps every line as written and steps through them one at a time;
 // [poem] also marks the rhyme at the end of each line.
@@ -546,6 +547,9 @@ function parseScript(text) {
     const l = lines[i].trim();
     const st = /^\[\s*(poem|lines)\s*\]$/i.exec(l);
     if (st) { flush(); style = st[1].toLowerCase(); continue; }
+    // [read: fast and punchy] is a note to the reader, shown on the teleprompter only
+    const rd = /^\[\s*(?:read|tip|how)\s*:\s*(.+?)\s*\]$/i.exec(l);
+    if (rd) { flush(); items.push({ kind: 'tip', text: rd[1] }); continue; }
     const m = /^\[\s*(music|sound|voice)\s*:\s*([a-z ]+?)\s*\]$/i.exec(l) || (/^\[\s*\/\s*voice\s*\]$/i.test(l) ? [l, 'voice', 'off'] : null);
     if (m) {
       flush();
@@ -587,6 +591,12 @@ function tpRender() {
         else row.textContent = ln;
         el.append(row);
       });
+    } else if (it.kind === 'tip') {
+      // lit up while it's about the paragraph you're on or about to read
+      const from = tp.cur < 0 ? -1 : paras[tp.cur], to = paras[tp.cur + 1] ?? Infinity;
+      const nextUp = i > from && i < to, onNow = tp.cur >= 0 && i < paras[tp.cur] && !tp.script.items.slice(i + 1, paras[tp.cur]).some((x) => x.kind === 'para' || x.kind === 'tip');
+      el.className = 'tp-read' + (nextUp ? ' next' : onNow ? ' now' : '');
+      el.textContent = `🎬 ${it.text}`;
     } else {
       el.className = 'tp-cue';
       el.textContent = it.type === 'music' ? (it.value === 'off' ? '🔇 music stops' : `🎵 ${Stage.MOODS[it.value]}`) : it.type === 'sfx' ? Stage.SFX[it.value] : it.value === 'off' ? '🎭 voice back to normal' : `🎭 ${Stage.VOICE[it.value]}`;
@@ -1100,7 +1110,7 @@ function start() {
 window.addEventListener('online', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('library') && !$('library').classList.contains('hidden')) refresh(true); });
 // ---- Updates: check whenever the app is opened or brought back, and switch to the new version -------
-const APP_VERSION = 25; // keep in step with CACHE in sw.js
+const APP_VERSION = 26; // keep in step with CACHE in sw.js
 $('appVer').textContent = `Story Time · version ${APP_VERSION}`;
 const busyNow = () => (rec && rec.state !== 'inactive') || (audio && !audio.paused) || !edEl.paused || !$('editor').classList.contains('hidden');
 $('updGo').onclick = () => location.reload();
