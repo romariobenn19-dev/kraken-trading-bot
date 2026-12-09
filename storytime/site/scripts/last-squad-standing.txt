@@ -82,7 +82,7 @@ I don't say that out loud. I'd get shot.
 [sound: plane]
 
 [read: Back to business. Brisk, focused.]
-I call in a scout plane. Red dots light up all over the map. I plot us a route nobody else would take, the long way round, through the farm, where they won't be looking.
+You throw down the radar, like you always do. It pings out across the island and red dots light up all over the map. Then you look at me and wait for the plan. I plot us a route nobody else would take, the long way round, through the farm, where they won't be looking.
 
 [voice: phone]
 [read: Radio voice: you, in charge.]
@@ -90,7 +90,15 @@ I call in a scout plane. Red dots light up all over the map. I plot us a route n
 [voice: off]
 
 [read: Speed up. Driving energy.]
-I take us off the road, past the barn, across the fields, while you lean out of the truck with your rifle up and spray anyone brave enough to peek.
+I take us off the road, past the barn, across the fields, eyes on the treeline.
+
+[voice: phone]
+[read: Radio voice: you, sharp call-out.]
+"Two in the barn. One by the water tower."
+[voice: off]
+
+[read: Fast. She's off before you finish.]
+I spot them. You're already out of the truck before I've finished the sentence. That's how it goes with us: I find them, and you hunt them down.
 
 [sound: rifle]
 
