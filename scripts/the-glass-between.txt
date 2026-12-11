@@ -38,14 +38,18 @@ Until one night, long after anyone would have blamed them for stopping, she pres
 [read: Building. He makes his choice. Slow, then rising on the last line.]
 He didn't think about it. He didn't count the cost. He made a fist, and he pushed.
 
-[music: song 1:53.45 loud]
+[music: song 1:53.45 loop 1:58.19-2:36.08 loud]
 [sound: glass]
 [pause: 3]
 
-[read: The kick. Strong and rising, then soften to the very end. Straight through, no stopping.]
-The glass split with a sound like a bell breaking. His hand went through, and the edges bit deep, and the blood ran bright down his wrist, and he did not pull back. He reached on and on, through the cold, through the long years of it, into her rain. And when his torn hand found her cheek, the wound closed. The blood was gone. The skin was whole. As if the only thing that could ever have healed him was on the other side all along.
+[read: The kick. Strong and rising, then slow down and soften into the last sentence. Straight through, no stopping.]
+The glass split with a sound like a bell breaking. His hand went through, and the edges bit deep, and the blood ran bright down his wrist, and he did not pull back. He reached on and on, through the cold, through the long years of it, into her rain. And when his torn hand found hers, and her fingers closed around his, the wound closed too. The blood was gone. The skin was whole. As if the only thing that could ever have healed him was on the other side all along.
 
-[read: Barely above a whisper. Then hold and let the song play out.]
+[pause: 16 let the music soar]
+[music: fade 14]
+[pause: 9 the music is fading: wait for it]
+
+[read: The last line. Barely a whisper, slow, as the music dies away.]
 And for the first time, the glass did not hold.
 
-[pause: 18]
+[pause: 4 silence]
