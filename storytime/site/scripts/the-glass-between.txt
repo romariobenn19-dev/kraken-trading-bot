@@ -1,5 +1,5 @@
 # The Glass Between
-A dark, dreamlike story set to your song: two people, one wall of glass. About 5 minutes. Needs the song in your Music folder.
+A dark, dreamlike story set to your song: two people, one wall of glass. About 5 minutes.
 
 [song: Crimson Weight]
 [breathe: 2.5]
