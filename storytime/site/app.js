@@ -677,6 +677,8 @@ function parseScript(text) {
     // then plays a section of it (from a time, looping A-B), [music: song 1:53 loud] plays on to the end.
     const sg = /^\[\s*song\s*:\s*(.+?)\s*\]$/i.exec(l);
     if (sg) { flush(); song = sg[1]; continue; }
+    const fd = /^\[\s*music\s*:\s*fade(?:\s*out)?\s*([\d.]+)?\s*s?\s*\]$/i.exec(l);
+    if (fd) { flush(); items.push({ kind: 'cue', type: 'music', value: 'fade', secs: Math.min(60, Math.max(1, Number(fd[1]) || 10)) }); continue; }
     const sm = /^\[\s*music\s*:\s*song\b([^\]]*)\]$/i.exec(l);
     if (sm) {
       flush();
@@ -687,8 +689,8 @@ function parseScript(text) {
       continue;
     }
     // [pause: 2] holds the reading for that many seconds (a countdown shows), e.g. to let a gunshot land
-    const ps = /^\[\s*(?:pause|hold)\s*:?\s*([\d.]+)\s*s?\s*\]$/i.exec(l);
-    if (ps) { flush(); items.push({ kind: 'pause', secs: Math.min(30, Math.max(0.3, Number(ps[1]) || 1)) }); continue; }
+    const ps = /^\[\s*(?:pause|hold)\s*:?\s*([\d.]+)\s*s?\b\s*([^\]]*?)\s*\]$/i.exec(l);
+    if (ps) { flush(); items.push({ kind: 'pause', secs: Math.min(30, Math.max(0.3, Number(ps[1]) || 1)), label: ps[2] || '' }); continue; }
     const m = /^\[\s*(music|sound|voice)\s*:\s*([a-z ]+?)\s*\]$/i.exec(l) || (/^\[\s*\/\s*voice\s*\]$/i.test(l) ? [l, 'voice', 'off'] : null);
     if (m) {
       flush();
@@ -740,13 +742,16 @@ function tpRender() {
     } else if (it.kind === 'pause') {
       const live = tp.hold && tp.hold.items.includes(i);
       el.className = 'tp-hold' + (live ? ' live' : tp.times[i] != null ? ' done' : '');
-      el.textContent = live ? `⏸ Hold… ${Math.max(0, (tp.hold.until - Date.now()) / 1000).toFixed(1)}` : `⏸ Stop reading, hold ${it.secs}s`;
+      const lab = it.label ? it.label[0].toUpperCase() + it.label.slice(1) : '';
+      const pt = live && tp.hold.parts ? tp.hold.parts.find((x) => x.i === i) : null;
+      el.textContent = live ? `⏸ ${lab || 'Hold'}… ${Math.max(0, ((pt ? pt.to : tp.hold.until) - Date.now()) / 1000).toFixed(1)}` : `⏸ ${lab ? `${lab} · ` : 'Stop reading, '}hold ${it.secs}s`;
+      if (live) el.dataset.label = lab || 'Hold';
       if (live) el.id = 'tpHoldNow';
     } else {
       el.className = 'tp-cue';
       const held = tp.script.items.slice(i + 1).find((x) => x.kind !== 'cue' && x.kind !== 'tip');
       const under = it.type !== 'voice' && !(held && held.kind === 'pause');
-      el.textContent = (it.type === 'music' ? (it.value === 'off' ? '🔇 music stops' : it.value === 'song' ? `🎵 ${tp.script.song || 'Your song'} · ${segText(it.seg)}` : `🎵 ${Stage.MOODS[it.value]}`) : it.type === 'sfx' ? Stage.SFX[it.value] : it.value === 'off' ? '🎭 voice back to normal' : `🎭 ${Stage.VOICE[it.value]}`) + (under ? ' · keep reading' : '');
+      el.textContent = (it.type === 'music' ? (it.value === 'off' ? '🔇 music stops' : it.value === 'song' ? `🎵 ${tp.script.song || 'Your song'} · ${segText(it.seg)}` : it.value === 'fade' ? `🎵 music slowly fades out (${it.secs}s)` : `🎵 ${Stage.MOODS[it.value]}`) : it.type === 'sfx' ? Stage.SFX[it.value] : it.value === 'off' ? '🎭 voice back to normal' : `🎭 ${Stage.VOICE[it.value]}`) + (under ? ' · keep reading' : '');
       if (tp.times[i] != null) el.classList.add('done');
     }
     box.append(el);
@@ -771,11 +776,18 @@ function tpStamp(t, uptoParaIdx) {
 /** The countdown while he holds (for a gunshot to land, a beat of silence...), then "go". */
 function tpHold(h) {
   clearInterval(tp.holdTimer); clearTimeout(tp.goTimer);
-  tp.hold = { until: Date.now() + h.secs * 1000, items: h.items }; tp.go = false;
+  // back-to-back holds count down one after another, each with its own time and words
+  const start = Date.now(); let acc = 0;
+  const parts = h.items.map((i) => { const secs = tp.script.items[i].secs, p = { i, from: start + acc * 1000, to: start + (acc + secs) * 1000 }; acc += secs; return p; });
+  tp.hold = { until: start + h.secs * 1000, items: [parts[0].i], parts }; tp.go = false;
   tpRender();
   tp.holdTimer = setInterval(() => {
-    const left = (tp.hold.until - Date.now()) / 1000, el = document.getElementById('tpHoldNow');
-    if (left > 0) { if (el) el.textContent = `⏸ Hold… ${left.toFixed(1)}`; return; }
+    const now = Date.now(), part = tp.hold.parts.find((p) => now < p.to);
+    if (part) {
+      if (tp.hold.items[0] !== part.i) { tp.hold.items = [part.i]; tpRender(); }
+      const el = document.getElementById('tpHoldNow'); if (el) el.textContent = `⏸ ${el.dataset.label || 'Hold'}… ${((part.to - now) / 1000).toFixed(1)}`;
+      return;
+    }
     clearInterval(tp.holdTimer); tp.hold = null; tp.go = !tp.endHold; tpRender();
     if (tp.endHold) { tp.endHold = false; toast("That's the end. Tap Finish ✓", 5000); return; }
     tp.goTimer = setTimeout(() => { tp.go = false; const g = document.querySelector('.tp-p.go'); if (g) g.classList.remove('go'); }, 1200);
@@ -854,7 +866,8 @@ function tpCues(total) {
     if (it.type === 'music' && it.value === 'song') {
       const m = findSong(tp.script.song), sg = it.seg;
       cues.push({ type: 'music', t, mood: m ? `track:${m.id}@${sg.from}|${Number.isFinite(sg.a) ? sg.a : ''}|${Number.isFinite(sg.b) ? sg.b : ''}|${sg.loud ? 1 : 0}` : 'stealth' });
-    } else if (it.type === 'music') cues.push({ type: 'music', t, mood: it.value });
+    } else if (it.type === 'music' && it.value === 'fade') cues.push({ type: 'music', t, mood: `fade:${it.secs}` });
+    else if (it.type === 'music') cues.push({ type: 'music', t, mood: it.value });
     else if (it.type === 'sfx') cues.push({ type: 'sfx', t, sfx: it.value });
     else {
       if (openVoice) { openVoice.end = t; openVoice = null; }
@@ -1124,7 +1137,7 @@ const edEl = new Audio();
 edEl.preload = 'auto';
 let edStage = null, edStory = null, edCues = [], edMusic = [], edOpenVoice = null, edTimer = null;
 const cueLabel = (c) => c.type === 'music'
-  ? (c.mood === 'off' ? '🔇 Music stops' : String(c.mood).startsWith('track:') ? `🎵 ${songTitle(c.mood.slice(6).split('@')[0]) || (edMusic.find((m) => `track:${m.id}` === c.mood.split('@')[0]) || { title: 'Song' }).title}${c.mood.includes('@') ? ` · ${segText(segOf(c.mood))}` : ''}` : `🎵 ${Stage.MOODS[c.mood] || c.mood}`)
+  ? (c.mood === 'off' ? '🔇 Music stops' : String(c.mood).startsWith('fade:') ? `🎵 Music fades out (${c.mood.slice(5)}s)` : String(c.mood).startsWith('track:') ? `🎵 ${songTitle(c.mood.slice(6).split('@')[0]) || (edMusic.find((m) => `track:${m.id}` === c.mood.split('@')[0]) || { title: 'Song' }).title}${c.mood.includes('@') ? ` · ${segText(segOf(c.mood))}` : ''}` : `🎵 ${Stage.MOODS[c.mood] || c.mood}`)
   : c.type === 'voice' ? `${Stage.VOICE[c.fx] || c.fx}` : `${Stage.SFX[c.sfx] || c.sfx}`;
 async function openEditor(s, music) {
   edStory = s; edMusic = music; edCues = (s.cues || []).map((c) => ({ ...c })); edOpenVoice = null;
@@ -1319,7 +1332,7 @@ function start() {
 window.addEventListener('online', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('library') && !$('library').classList.contains('hidden')) refresh(true); });
 // ---- Updates: check whenever the app is opened or brought back, and switch to the new version -------
-const APP_VERSION = 35; // keep in step with CACHE in sw.js
+const APP_VERSION = 36; // keep in step with CACHE in sw.js
 $('appVer').textContent = `Story Time · version ${APP_VERSION}`;
 const busyNow = () => (rec && rec.state !== 'inactive') || (audio && !audio.paused) || !edEl.paused || !$('editor').classList.contains('hidden');
 $('updGo').onclick = () => location.reload();

@@ -251,13 +251,15 @@
     stop() { clearInterval(this.timer); if (this.music) this.fadeMusic(null); }
     /** What should be happening at time t. */
     stateAt(t) {
-      let music = null, musicT = 0, voice = 'none', amt = 1;
+      let music = null, musicT = 0, voice = 'none', amt = 1, fade = null;
       for (const c of this.cues) {
         if (c.t > t) break;
-        if (c.type === 'music') { music = c.mood === 'off' ? null : c.mood; musicT = c.t; }
+        // 'fade:<secs>': the music playing now dims slowly away to silence
+        if (c.type === 'music' && String(c.mood).startsWith('fade:')) { if (music) fade = { t: c.t, secs: Number(c.mood.slice(5)) || 10 }; continue; }
+        if (c.type === 'music') { music = c.mood === 'off' ? null : c.mood; musicT = c.t; fade = null; }
         if (c.type === 'voice' && t < (c.end || c.t + 20)) { voice = c.fx; amt = c.amt == null ? 1 : c.amt; }
       }
-      return { music, musicT, voice, amt };
+      return { music, musicT, voice, amt, fade };
     }
     apply(jump) {
       if (!this.paths) return;
@@ -279,8 +281,11 @@
         if (rms > 0.02) this.lastVoiceAt = now;
         // Down quickly when he starts; back up only after a real pause, not between words.
         const talking = now - this.lastVoiceAt < 0.6, song = String(this.musicNow || '').startsWith('track:');
-        const target = this.musicGain() * (talking ? (song ? 0.5 : 0.55) : 1);
-        this.musicBus.gain.setTargetAtTime(target, now, talking ? 0.12 : 0.7);
+        // A fade-out: eased, so it lingers and then slips away (no extra ducking once it's faint).
+        const fd = this.stateAt(this.el.currentTime || 0).fade;
+        const x = fd ? Math.min(1, Math.max(0, ((this.el.currentTime || 0) - fd.t) / fd.secs)) : 0, dim = fd ? Math.pow(1 - x, 1.6) : 1;
+        const target = this.musicGain() * dim * (talking && !fd ? (song ? 0.5 : 0.55) : 1);
+        this.musicBus.gain.setTargetAtTime(target, now, fd ? 0.15 : talking ? 0.12 : 0.7);
         this.carve.gain.setTargetAtTime(talking ? (song ? -6 : -3) : 0, now, talking ? 0.1 : 0.6);
         this.carveLow.gain.setTargetAtTime(talking ? (song ? -3 : -1.5) : 0, now, talking ? 0.1 : 0.6);
       }

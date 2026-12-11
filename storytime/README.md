@@ -76,3 +76,5 @@ brought to the same loudness, ducks under his voice and dips in the voice's freq
 plays it from 0:00 and loops that section with a crossfade, `[music: song loop 1:25-1:50]` loops a section, and
 `[music: song 1:53.45 loud]` plays from there to the end once, a little louder. A `[pause: N]` after the last paragraph
 (up to 30 s) holds at the end, e.g. to let the song play out before Finish.
+`[music: fade 14]` dims whatever music is playing slowly away to silence over 14 s (eased, so it lingers first).
+A hold can carry words for the teleprompter: `[pause: 16 let the music soar]`; back-to-back holds count down in turn.
