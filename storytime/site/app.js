@@ -249,7 +249,7 @@ async function trackUrl(id) {
   trackUrls.set(id, url);
   return url;
 }
-const cueTracks = (cues) => (cues || []).filter((c) => c.type === 'music' && String(c.mood).startsWith('track:')).map((c) => c.mood.slice(6));
+const cueTracks = (cues) => (cues || []).filter((c) => c.type === 'music' && String(c.mood).startsWith('track:')).map((c) => c.mood.slice(6).split('@')[0]);
 const show = (id) => { for (const sc of document.querySelectorAll('.screen')) sc.classList.toggle('hidden', sc.id !== id); window.scrollTo(0, 0); };
 
 async function openStory(s) {
@@ -634,7 +634,7 @@ function parseScript(text) {
   while (i < lines.length && !lines[i].trim()) i++;
   if (/^#\s+/.test(lines[i] || '')) { title = lines[i].replace(/^#\s+/, '').trim(); i++; if (lines[i] && lines[i].trim() && !/^\[/.test(lines[i].trim())) { about = lines[i].trim(); i++; } }
   const items = [];
-  let para = [], style = '';
+  let para = [], style = '', song = '';
   const flush = () => { if (para.length) { items.push({ kind: 'para', text: para.join(style ? '\n' : ' '), lines: style ? para.slice() : [para.join(' ')] }); para = []; } };
   for (; i < lines.length; i++) {
     const l = lines[i].trim();
@@ -643,9 +643,22 @@ function parseScript(text) {
     // [read: fast and punchy] is a note to the reader, shown on the teleprompter only
     const rd = /^\[\s*(?:read|tip|how)\s*:\s*(.+?)\s*\]$/i.exec(l);
     if (rd) { flush(); items.push({ kind: 'tip', text: rd[1] }); continue; }
+    // [song: Under the Crimson Weight] names a song in his Music folder; [music: song 0:00 loop 0:11-0:36]
+    // then plays a section of it (from a time, looping A-B), [music: song 1:53 loud] plays on to the end.
+    const sg = /^\[\s*song\s*:\s*(.+?)\s*\]$/i.exec(l);
+    if (sg) { flush(); song = sg[1]; continue; }
+    const sm = /^\[\s*music\s*:\s*song\b([^\]]*)\]$/i.exec(l);
+    if (sm) {
+      flush();
+      const sec = (x) => { const [m, ss] = x.split(':'); return ss == null ? Number(m) : Number(m) * 60 + Number(ss); };
+      const rest = sm[1], lp = /loop\s+([\d:.]+)\s*-\s*([\d:.]+)/i.exec(rest), fr = /^\s*(?:from\s+)?([\d:.]+)/i.exec(rest.replace(/loop\s+[\d:.]+\s*-\s*[\d:.]+/i, ''));
+      const a = lp ? sec(lp[1]) : NaN, b = lp ? sec(lp[2]) : NaN;
+      items.push({ kind: 'cue', type: 'music', value: 'song', seg: { from: fr ? sec(fr[1]) : (lp ? a : 0), a, b, loud: /\bloud\b/i.test(rest) } });
+      continue;
+    }
     // [pause: 2] holds the reading for that many seconds (a countdown shows), e.g. to let a gunshot land
     const ps = /^\[\s*(?:pause|hold)\s*:?\s*([\d.]+)\s*s?\s*\]$/i.exec(l);
-    if (ps) { flush(); items.push({ kind: 'pause', secs: Math.min(10, Math.max(0.3, Number(ps[1]) || 1)) }); continue; }
+    if (ps) { flush(); items.push({ kind: 'pause', secs: Math.min(30, Math.max(0.3, Number(ps[1]) || 1)) }); continue; }
     const m = /^\[\s*(music|sound|voice)\s*:\s*([a-z ]+?)\s*\]$/i.exec(l) || (/^\[\s*\/\s*voice\s*\]$/i.test(l) ? [l, 'voice', 'off'] : null);
     if (m) {
       flush();
@@ -656,7 +669,7 @@ function parseScript(text) {
     else para.push(l);
   }
   flush();
-  return { title, about, items, style, words: items.filter((x) => x.kind === 'para').map((x) => x.text).join('\n\n') };
+  return { title, about, items, style, song, words: items.filter((x) => x.kind === 'para').map((x) => x.text).join('\n\n') };
 }
 const tp = { script: null, cur: -1, line: 0, times: [], cuts: [], verseStart: 0, size: Number(store.get('st_tpsize')) || 26 };
 const tpParas = () => tp.script.items.map((x, i) => (x.kind === 'para' ? i : -1)).filter((i) => i >= 0);
@@ -703,7 +716,7 @@ function tpRender() {
       el.className = 'tp-cue';
       const held = tp.script.items.slice(i + 1).find((x) => x.kind !== 'cue' && x.kind !== 'tip');
       const under = it.type !== 'voice' && !(held && held.kind === 'pause');
-      el.textContent = (it.type === 'music' ? (it.value === 'off' ? '🔇 music stops' : `🎵 ${Stage.MOODS[it.value]}`) : it.type === 'sfx' ? Stage.SFX[it.value] : it.value === 'off' ? '🎭 voice back to normal' : `🎭 ${Stage.VOICE[it.value]}`) + (under ? ' · keep reading' : '');
+      el.textContent = (it.type === 'music' ? (it.value === 'off' ? '🔇 music stops' : it.value === 'song' ? `🎵 ${tp.script.song || 'Your song'} · ${segText(it.seg)}` : `🎵 ${Stage.MOODS[it.value]}`) : it.type === 'sfx' ? Stage.SFX[it.value] : it.value === 'off' ? '🎭 voice back to normal' : `🎭 ${Stage.VOICE[it.value]}`) + (under ? ' · keep reading' : '');
       if (tp.times[i] != null) el.classList.add('done');
     }
     box.append(el);
@@ -733,16 +746,22 @@ function tpHold(h) {
   tp.holdTimer = setInterval(() => {
     const left = (tp.hold.until - Date.now()) / 1000, el = document.getElementById('tpHoldNow');
     if (left > 0) { if (el) el.textContent = `⏸ Hold… ${left.toFixed(1)}`; return; }
-    clearInterval(tp.holdTimer); tp.hold = null; tp.go = true; tpRender();
+    clearInterval(tp.holdTimer); tp.hold = null; tp.go = !tp.endHold; tpRender();
+    if (tp.endHold) { tp.endHold = false; toast("That's the end. Tap Finish ✓", 5000); return; }
     tp.goTimer = setTimeout(() => { tp.go = false; const g = document.querySelector('.tp-p.go'); if (g) g.classList.remove('go'); }, 1200);
   }, 100);
 }
-function tpHoldClear() { clearInterval(tp.holdTimer); clearTimeout(tp.goTimer); tp.hold = null; tp.go = false; }
+function tpHoldClear() { clearInterval(tp.holdTimer); clearTimeout(tp.goTimer); tp.hold = null; tp.go = false; tp.endHold = false; }
 function tpAdvance() {
   if (!tp.script || !rec || rec.state !== 'recording' || tp.hold) return;
   const paras = tpParas();
   if (tp.script.style && tp.cur >= 0 && tp.line < tp.script.items[paras[tp.cur]].lines.length - 1) { tp.line++; tpRender(); return; }
-  if (tp.cur >= paras.length - 1) return;
+  if (tp.cur >= paras.length - 1) {
+    // after the last words: a closing hold (e.g. the song playing out), then Finish
+    const h = tpStamp(elapsed() / 1000, paras.length);
+    if (h.secs > 0) { tp.endHold = true; tpHold(h); } else toast("That's the end. Tap Finish when you're ready.", 3000);
+    return;
+  }
   const t = elapsed() / 1000, h = tpStamp(t, tp.cur + 1);
   tp.cur++; tp.line = 0; tp.verseStart = t + h.secs; // a retake doesn't cut out the hold
   if (h.secs > 0) tpHold(h); else tpRender();
@@ -782,6 +801,12 @@ function tpLabels() {
 }
 $('tpBigger').onclick = () => { tp.size = Math.min(44, tp.size + 2); store.set('st_tpsize', String(tp.size)); tpRender(); };
 $('tpSmaller').onclick = () => { tp.size = Math.max(16, tp.size - 2); store.set('st_tpsize', String(tp.size)); tpRender(); };
+const normName = (x) => String(x || '').toLowerCase().replace(/\.[a-z0-9]{2,4}$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+/** His song for a script's [song: ...] line: the Music-folder file whose name matches (or contains) it. */
+const findSong = (name) => { const n = normName(name); if (!n) return null; const list = studioMusic || []; return list.find((m) => normName(m.title) === n) || list.find((m) => normName(m.title).includes(n)) || null; };
+const mmss = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+const segOf = (mood) => { const [from, a, b, loud] = String(mood).split('@')[1].split('|'); return { from: Number(from), a: a === '' ? NaN : Number(a), b: b === '' ? NaN : Number(b), loud: loud === '1' }; };
+const segText = (sg) => (Number.isFinite(sg.a) && Number.isFinite(sg.b) ? `${sg.from < sg.a ? `from ${mmss(sg.from)}, then ` : ''}loops ${mmss(sg.a)}–${mmss(sg.b)}` : `from ${mmss(sg.from)} to the end`) + (sg.loud ? ' (louder)' : '');
 /** The markers reached while recording -> music, sound and voice cues. */
 function tpCues(total) {
   if (!tp.script) return [];
@@ -789,7 +814,10 @@ function tpCues(total) {
   tp.script.items.forEach((it, i) => {
     const t = tp.times[i];
     if (it.kind !== 'cue' || t == null) return;
-    if (it.type === 'music') cues.push({ type: 'music', t, mood: it.value });
+    if (it.type === 'music' && it.value === 'song') {
+      const m = findSong(tp.script.song), sg = it.seg;
+      cues.push({ type: 'music', t, mood: m ? `track:${m.id}@${sg.from}|${Number.isFinite(sg.a) ? sg.a : ''}|${Number.isFinite(sg.b) ? sg.b : ''}|${sg.loud ? 1 : 0}` : 'stealth' });
+    } else if (it.type === 'music') cues.push({ type: 'music', t, mood: it.value });
     else if (it.type === 'sfx') cues.push({ type: 'sfx', t, sfx: it.value });
     else {
       if (openVoice) { openVoice.end = t; openVoice = null; }
@@ -818,6 +846,7 @@ async function loadScripts() {
 }
 async function useScript(text) {
   tp.script = parseScript(text); tp.cur = -1; tp.line = 0; tp.times = []; tp.cuts = []; tpLabels();
+  if (tp.script.song && !findSong(tp.script.song)) toast(`This story plays your song "${tp.script.song}". Put it in the Music folder in your Story Time Drive folder, then choose the script again. (Until then a built-in mood stands in.)`, 9000);
   if (tp.script.title) $('sTitle').value = tp.script.title;
   $('sWords').value = tp.script.words;
   $('prompter').classList.remove('hidden'); $('tpRow').classList.remove('hidden'); $('scriptPasteBox').classList.add('hidden');
@@ -1058,7 +1087,7 @@ const edEl = new Audio();
 edEl.preload = 'auto';
 let edStage = null, edStory = null, edCues = [], edMusic = [], edOpenVoice = null, edTimer = null;
 const cueLabel = (c) => c.type === 'music'
-  ? (c.mood === 'off' ? '🔇 Music stops' : String(c.mood).startsWith('track:') ? `🎵 ${(edMusic.find((m) => `track:${m.id}` === c.mood) || { title: 'Song' }).title}` : `🎵 ${Stage.MOODS[c.mood] || c.mood}`)
+  ? (c.mood === 'off' ? '🔇 Music stops' : String(c.mood).startsWith('track:') ? `🎵 ${(edMusic.find((m) => `track:${m.id}` === c.mood.split('@')[0]) || { title: 'Song' }).title}${c.mood.includes('@') ? ` · ${segText(segOf(c.mood))}` : ''}` : `🎵 ${Stage.MOODS[c.mood] || c.mood}`)
   : c.type === 'voice' ? `${Stage.VOICE[c.fx] || c.fx}` : `${Stage.SFX[c.sfx] || c.sfx}`;
 async function openEditor(s, music) {
   edStory = s; edMusic = music; edCues = (s.cues || []).map((c) => ({ ...c })); edOpenVoice = null;
@@ -1253,7 +1282,7 @@ function start() {
 window.addEventListener('online', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('library') && !$('library').classList.contains('hidden')) refresh(true); });
 // ---- Updates: check whenever the app is opened or brought back, and switch to the new version -------
-const APP_VERSION = 32; // keep in step with CACHE in sw.js
+const APP_VERSION = 33; // keep in step with CACHE in sw.js
 $('appVer').textContent = `Story Time · version ${APP_VERSION}`;
 const busyNow = () => (rec && rec.state !== 'inactive') || (audio && !audio.paused) || !edEl.paused || !$('editor').classList.contains('hidden');
 $('updGo').onclick = () => location.reload();

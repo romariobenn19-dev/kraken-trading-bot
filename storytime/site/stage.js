@@ -4,7 +4,9 @@
  *   const stage = new Stage(audioElement, { trackUrl: (id) => Promise<url> });
  *   stage.setCues([{ t, type: 'music', mood }, { t, end, type: 'voice', fx }, { t, type: 'sfx', sfx }]);
  *
- * Moods:   sleepy romantic cosy magical mystery adventure lullaby off, or 'track:<id>' (a real music file)
+ * Moods:   sleepy romantic cosy magical mystery adventure lullaby weekend battle stealth off, or 'track:<id>'
+ *          (a real music file, looped), or 'track:<id>@<from>|<loopA>|<loopB>|<loud>' (a section of it: play
+ *          from <from> seconds, then loop A-B with a short crossfade; no loop = play on to the end once)
  * Voice:   giant fairy hall dream phone whisper echo underwater robot ghost velvet pillow glow haze
  *          (a voice cue may carry amt 0-1: how strongly the effect is mixed in; default 1)
  * Mix:     { type: 'mix', t: 0, music } - the story's music level, 0-2 (1 = normal), times her own music slider
@@ -243,19 +245,19 @@
     stop() { clearInterval(this.timer); if (this.music) this.fadeMusic(null); }
     /** What should be happening at time t. */
     stateAt(t) {
-      let music = null, voice = 'none', amt = 1;
+      let music = null, musicT = 0, voice = 'none', amt = 1;
       for (const c of this.cues) {
         if (c.t > t) break;
-        if (c.type === 'music') music = c.mood === 'off' ? null : c.mood;
+        if (c.type === 'music') { music = c.mood === 'off' ? null : c.mood; musicT = c.t; }
         if (c.type === 'voice' && t < (c.end || c.t + 20)) { voice = c.fx; amt = c.amt == null ? 1 : c.amt; }
       }
-      return { music, voice, amt };
+      return { music, musicT, voice, amt };
     }
     apply(jump) {
       if (!this.paths) return;
       const t = this.el.currentTime || 0, s = this.stateAt(t);
       if (s.voice !== this.voiceNow || s.amt !== this.amtNow) this.setVoice(s.voice, jump ? 0.02 : 0.25, s.amt);
-      if (!this.el.paused && s.music !== this.musicNow) this.fadeMusic(s.music);
+      if (!this.el.paused && s.music !== this.musicNow) this.fadeMusic(s.music, Math.max(0, t - s.musicT));
     }
     tick() {
       const t = this.el.currentTime || 0;
@@ -292,29 +294,60 @@
     }
 
     // ---- Music --------------------------------------------------------------------------------
-    fadeMusic(mood) {
+    fadeMusic(mood, elapsed = 0) {
       const ctx = this.ctx, now = ctx.currentTime;
       if (this.music) { const old = this.music; old.stop(now + 3); }
       this.music = null; this.musicNow = mood;
       if (!mood) return;
       this.musicBus.gain.setTargetAtTime(this.musicGain(), now, 0.8);
       const m = MOODS[mood] || MOODS.cosy;
-      this.music = String(mood).startsWith('track:') ? this.track(mood.slice(6)) : m.box ? this.musicBox(m) : m.beat ? this.beat(m) : this.synth(m);
+      this.music = String(mood).startsWith('track:') ? this.track(mood.slice(6), elapsed) : m.box ? this.musicBox(m) : m.beat ? this.beat(m) : this.synth(m);
     }
-    /** A real music file (from his Drive "Music" folder), looped softly. */
-    track(id) {
+    /**
+     * A real music file (from his Drive "Music" folder), looped softly; or one section of it
+     * ('<id>@from|loopA|loopB|loud'): played from `from`, then looping A-B with a short crossfade at the
+     * seam, or (no loop) on to the end once. `elapsed` is how far into this cue the story already is.
+     */
+    track(spec, elapsed = 0) {
       const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; g.connect(this.musicBus);
-      let src = null, stopped = false;
+      const [id, seg] = String(spec).split('@');
+      const [from, a, b, loud] = seg ? seg.split('|').map(Number) : [0, NaN, NaN, 0];
+      const looping = seg && b > a, level = 0.8 * (loud ? 1.3 : 1), XF = 0.06, live = new Set();
+      let stopped = false, timer = null;
+      const play = (buf, at, off, dur, fadeIn) => {
+        const src = ctx.createBufferSource(), e = ctx.createGain(); src.buffer = buf; src.connect(e).connect(g);
+        e.gain.setValueAtTime(fadeIn ? 0 : 1, at); if (fadeIn) e.gain.linearRampToValueAtTime(1, at + XF);
+        if (dur != null) { e.gain.setValueAtTime(1, at + dur); e.gain.linearRampToValueAtTime(0, at + dur + XF); src.start(at, off, dur + XF); } else src.start(at, off);
+        live.add(src); src.onended = () => { live.delete(src); src.disconnect(); e.disconnect(); };
+        return src;
+      };
       (async () => {
         try {
-          const url = await this.opts.trackUrl(id);
-          const buf = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+          this.trackBufs = this.trackBufs || new Map();
+          if (!this.trackBufs.has(id)) this.trackBufs.set(id, (async () => ctx.decodeAudioData(await (await fetch(await this.opts.trackUrl(id))).arrayBuffer()))());
+          const buf = await this.trackBufs.get(id);
           if (stopped) return;
-          src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(g); src.start();
-          g.gain.setTargetAtTime(0.8, ctx.currentTime, 1);
+          const now = ctx.currentTime + 0.03;
+          if (!seg) { const src = play(buf, now, 0, null, false); src.loop = true; }
+          else if (!looping) { const off = from + elapsed; if (off < buf.duration - 0.1) play(buf, now, off, null, false); }
+          else {
+            let pos = from + elapsed;
+            if (pos >= b) pos = a + ((pos - a) % (b - a)); // already somewhere inside the loop
+            play(buf, now, pos, b - pos, false);
+            let next = now + (b - pos);
+            const sched = () => { while (!stopped && next < ctx.currentTime + 3) { play(buf, next, a, b - a, true); next += b - a; } };
+            sched(); timer = setInterval(sched, 1000);
+          }
+          // a section that's meant to hit (the kick) comes in fast; the rest fade in gently
+          g.gain.setTargetAtTime(level, ctx.currentTime, seg && !looping ? 0.08 : seg ? 0.5 : 1);
         } catch { /* no music */ }
       })();
-      return { stop: (when) => { stopped = true; g.gain.setTargetAtTime(0, ctx.currentTime, 1); if (src) src.stop(when + 1); } };
+      return {
+        stop: (when) => {
+          stopped = true; clearInterval(timer); g.gain.setTargetAtTime(0, ctx.currentTime, 0.8);
+          setTimeout(() => { for (const src of live) { try { src.stop(); } catch { /* done */ } } g.disconnect(); }, Math.max(0, (when - ctx.currentTime) * 1000) + 3000);
+        },
+      };
     }
     /**
      * The lullaby: a little music box playing a slow waltz (an original tune, F major), every other time

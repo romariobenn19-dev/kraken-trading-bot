@@ -68,3 +68,9 @@ she plays it to the end. The tally is saved in his Drive as `data/heart-<story>-
 lets her app write only `heart-…` files, so no script update is needed). In the studio, each published story shows
 "🎧 Listened N times · finished … · last …"; tap it for the list of recent listens. Plays on his own device
 (it has his PIN) are not counted.
+
+Your own song in a script: `[song: Crimson Weight]` (after the title lines) names a song in the Music folder of the
+Story Time Drive folder (matched by file name; part of the name is enough). Then `[music: song 0:00 loop 0:11.22-0:36.48]`
+plays it from 0:00 and loops that section with a crossfade, `[music: song loop 1:25-1:50]` loops a section, and
+`[music: song 1:53.45 loud]` plays from there to the end once, a little louder. A `[pause: N]` after the last paragraph
+(up to 30 s) holds at the end, e.g. to let the song play out before Finish.
