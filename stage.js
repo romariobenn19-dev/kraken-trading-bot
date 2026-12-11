@@ -42,7 +42,7 @@
     thunder: '⛈️ Thunder', rain: '🌧️ Rain begins', wind: '🌬️ Wind', waves: '🌊 Waves', heartbeat: '💓 Heartbeat', knock: '🚪 Knock knock',
     chimes: '🔔 Chimes', footsteps: '👣 Footsteps', birds: '🐦 Birdsong',
     rifle: '🔫 Rifle bursts', pistol: '🔫 Pistol shots', sniper: '🎯 Sniper shot', explosion: '💥 Explosion / grenade',
-    reload: '🔄 Reload', whizz: '💨 Bullets flying past', firefight: '⚔️ Distant firefight', plane: '✈️ Plane engine', smoke: '🌫️ Smoke grenade',
+    reload: '🔄 Reload', whizz: '💨 Bullets flying past', firefight: '⚔️ Distant firefight', plane: '✈️ Plane engine', smoke: '🌫️ Smoke grenade', glass: '🪟 Glass cracking',
   };
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -699,6 +699,12 @@
           for (const fr of [78, 79.5, 156]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(now); o.stop(now + 7.1); }
           f.connect(g).connect(out);
           noise(7, 'lowpass', 300, 0.5, (gg) => { gg.setValueAtTime(0, now); gg.linearRampToValueAtTime(0.25, now + 1.5); gg.linearRampToValueAtTime(0, now + 7); });
+          break;
+        }
+        case 'glass': { // a sharp crack, the splinter running through it, then little shards ringing
+          burst(now, 0.05, 'highpass', 3500, 0.55); burst(now + 0.012, 0.18, 'bandpass', 5200, 0.3);
+          for (let i = 0; i < 7; i++) burst(now + 0.05 + i * 0.045 + Math.random() * 0.03, 0.03, 'highpass', 4000 + Math.random() * 3000, 0.22 - i * 0.02);
+          for (let i = 0; i < 9; i++) { const at = now + 0.25 + i * 0.13 + Math.random() * 0.12; tone(3200 + Math.random() * 3800, at, 0.5 + Math.random() * 0.5, 0.035 + Math.random() * 0.025, 'sine'); }
           break;
         }
         case 'smoke':

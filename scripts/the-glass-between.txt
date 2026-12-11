@@ -1,0 +1,51 @@
+# The Glass Between
+A dark, dreamlike story set to your song: two people, one wall of glass. About 5 minutes. Needs the song in your Music folder.
+
+[song: Crimson Weight]
+[music: song 0:00 loop 0:11.22-0:36.48]
+[sound: wind]
+
+[read: Slow and melodic, almost sung. Let each line fall like a lullaby gone wrong. One long read.]
+There was once a wall of glass that ran from the bottom of the sea to the top of the sky. Nobody remembered who had built it, or when, or why. It was simply there, the way the moon is there, the way the tide is there. Cold to the touch. Clear as a promise. And quite impossible to cross.
+
+[read: Softer. Whimsical, but sad underneath. Keep the rhythm.]
+On one side of the glass there lived a man, and on the other side, a woman. They could see each other perfectly. Every blink, every breath, every small, tired smile. But when he spoke, his words reached her late and thin, like light from a faraway star. And when she reached for him, her fingers found only the cold.
+
+[sound: rain]
+
+[read: Two worlds. Measured, a little lower. Let the contrast sing.]
+Her side was a side of rain. Her clocks ran early and her nights ran long, and the storms came in through the cracks in her roof, and she mended them alone, by candlelight, with cold hands. His side was a side of dust. His clocks ran late and his days ran dry, and the wind stole the warmth out of everything, and he held his house together alone, with his back to the gale. Each of them watched the other's weather through the glass. Neither could hold an umbrella over the other.
+
+[music: song loop 0:38.45-1:22.66]
+
+[read: Building. A little faster, more urgency, but still melodic. Straight through.]
+So they began to pick at it. She used a hairpin; he used the edge of a coin. Night after night, at the very same spot, they tapped and they scratched and they chipped. Tap, tap, chip. Tap, tap, chip. They wrote to each other backwards on the fog of their breath, so the other could read it the right way round. They pressed their palms to the same cold place until the glass grew almost warm. And every morning, when they looked for the mark they had made, the glass, as glass does, held.
+
+[sound: chimes]
+
+[read: Gentle, almost hopeful. Don't rush.]
+Some nights a sliver came loose, no bigger than an eyelash, and it fell between them, glittering, and they both watched it fall as if it were a star. A chip. A hairline. Proof. They would sleep that night with their foreheads against the glass, one on either side, as close as two people can be without ever being close at all.
+
+[music: song loop 1:25.03-1:50.30]
+[sound: heartbeat]
+
+[read: The darkest part. Slow, heavy, hopeless. Let the silence between sentences ache.]
+But the seasons turned, and the glass was patient, and glass does not get tired. Her rain got heavier. His wind got colder. There were nights she could not see him through the fog, and nights he could not hear her through the storm. Their hairpins bent. Their coins wore smooth. Some nights, she sat with her back to the glass and wept without a sound, and on the other side, so did he, and neither one knew the other was there. And the glass, as glass does, held.
+
+[read: Quieter still. Almost a whisper. Then build slowly toward the end.]
+Until one night, long after anyone would have blamed them for stopping, she pressed her palm to the old spot one more time. And she felt it. A thin, crooked line, running through the glass like a river on a map. And on the other side, his eyes met hers, and they both knew.
+
+[read: Building. He makes his choice. Slow, then rising on the last line.]
+He didn't think about it. He didn't count the cost. He made a fist, and he pushed.
+
+[music: song 1:53.45 loud]
+[sound: glass]
+[pause: 3]
+
+[read: The kick. Strong and rising, then soften to the very end. Straight through, no stopping.]
+The glass split with a sound like a bell breaking. His hand went through, and the edges bit deep, and the blood ran bright down his wrist, and he did not pull back. He reached on and on, through the cold, through the long years of it, into her rain. And when his torn hand found her cheek, the wound closed. The blood was gone. The skin was whole. As if the only thing that could ever have healed him was on the other side all along.
+
+[read: Barely above a whisper. Then hold and let the song play out.]
+And for the first time, the glass did not hold.
+
+[pause: 18]
