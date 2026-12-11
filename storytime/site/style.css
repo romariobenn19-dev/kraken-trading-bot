@@ -224,3 +224,9 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
   background: #3a2656; border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px 10px 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
 .upd-bar .primary { padding: 8px 16px; }
 .app-ver { margin-top: 26px; opacity: .8; }
+.songs { display: grid; gap: 8px; }
+.songs-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.song-list { display: grid; gap: 6px; }
+.song-row { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 14px; }
+.song-row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#songAdd.busy { opacity: .5; pointer-events: none; }

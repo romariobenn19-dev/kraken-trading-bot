@@ -190,7 +190,13 @@
         const r = reverb(1.4, 3.2, 0.2); mid.connect(r.in); r.out.connect(out); out.gain.value = 1.1; return { in: inp, out };
       });
       // Music sits under the voice and dips while he speaks.
-      this.musicBus = ctx.createGain(); this.musicBus.gain.value = 0; this.musicBus.connect(this.master);
+      this.musicBus = ctx.createGain(); this.musicBus.gain.value = 0;
+      // While he speaks, the music also dips where a voice lives (presence ~2.5 kHz, body ~350 Hz),
+      // so his words sit clearly on top without the music simply vanishing.
+      this.carve = ctx.createBiquadFilter(); this.carve.type = 'peaking'; this.carve.frequency.value = 2500; this.carve.Q.value = 0.8; this.carve.gain.value = 0;
+      this.carveLow = ctx.createBiquadFilter(); this.carveLow.type = 'peaking'; this.carveLow.frequency.value = 350; this.carveLow.Q.value = 0.9; this.carveLow.gain.value = 0;
+      this.musicBus.connect(this.carve).connect(this.carveLow).connect(this.master);
+      this.lastVoiceAt = -9;
       this.musicLevel = Number(localStorage.getItem('st_musicvol') || 30) / 100;
       this.duck = ctx.createAnalyser(); this.duck.fftSize = 1024; this.src.connect(this.duck);
       this.duckData = new Float32Array(this.duck.fftSize);
@@ -269,8 +275,14 @@
       if (this.music) {
         this.duck.getFloatTimeDomainData(this.duckData);
         let rms = 0; for (const v of this.duckData) rms += v * v; rms = Math.sqrt(rms / this.duckData.length);
-        const target = this.musicGain() * (rms > 0.02 ? 0.55 : 1);
-        this.musicBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
+        const now = this.ctx.currentTime;
+        if (rms > 0.02) this.lastVoiceAt = now;
+        // Down quickly when he starts; back up only after a real pause, not between words.
+        const talking = now - this.lastVoiceAt < 0.6, song = String(this.musicNow || '').startsWith('track:');
+        const target = this.musicGain() * (talking ? (song ? 0.5 : 0.55) : 1);
+        this.musicBus.gain.setTargetAtTime(target, now, talking ? 0.12 : 0.7);
+        this.carve.gain.setTargetAtTime(talking ? (song ? -6 : -3) : 0, now, talking ? 0.1 : 0.6);
+        this.carveLow.gain.setTargetAtTime(talking ? (song ? -3 : -1.5) : 0, now, talking ? 0.1 : 0.6);
       }
     }
     plug(name, on) {
@@ -312,7 +324,7 @@
       const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; g.connect(this.musicBus);
       const [id, seg] = String(spec).split('@');
       const [from, a, b, loud] = seg ? seg.split('|').map(Number) : [0, NaN, NaN, 0];
-      const looping = seg && b > a, level = 0.8 * (loud ? 1.3 : 1), XF = 0.06, live = new Set();
+      const looping = seg && b > a, XF = 0.06, live = new Set();
       let stopped = false, timer = null;
       const play = (buf, at, off, dur, fadeIn) => {
         const src = ctx.createBufferSource(), e = ctx.createGain(); src.buffer = buf; src.connect(e).connect(g);
@@ -327,6 +339,15 @@
           if (!this.trackBufs.has(id)) this.trackBufs.set(id, (async () => ctx.decodeAudioData(await (await fetch(await this.opts.trackUrl(id))).arrayBuffer()))());
           const buf = await this.trackBufs.get(id);
           if (stopped) return;
+          // Every song brought to the same loudness (a loud master would bury his voice), then the
+          // section's own lift for 'loud'.
+          this.trackNorm = this.trackNorm || new Map();
+          if (!this.trackNorm.has(id)) {
+            let e = 0, n = 0; const step = 64;
+            for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i += step) { e += d[i] * d[i]; n++; } }
+            this.trackNorm.set(id, Math.max(0.15, Math.min(2.5, 0.11 / Math.sqrt(e / Math.max(1, n) + 1e-9))));
+          }
+          const level = this.trackNorm.get(id) * (loud ? 1.35 : 1);
           const now = ctx.currentTime + 0.03;
           if (!seg) { const src = play(buf, now, 0, null, false); src.loop = true; }
           else if (!looping) { const off = from + elapsed; if (off < buf.duration - 0.1) play(buf, now, off, null, false); }
