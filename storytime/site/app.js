@@ -664,7 +664,7 @@ function parseScript(text) {
   while (i < lines.length && !lines[i].trim()) i++;
   if (/^#\s+/.test(lines[i] || '')) { title = lines[i].replace(/^#\s+/, '').trim(); i++; if (lines[i] && lines[i].trim() && !/^\[/.test(lines[i].trim())) { about = lines[i].trim(); i++; } }
   const items = [];
-  let para = [], style = '', song = '';
+  let para = [], style = '', song = '', breathe = 0;
   const flush = () => { if (para.length) { items.push({ kind: 'para', text: para.join(style ? '\n' : ' '), lines: style ? para.slice() : [para.join(' ')] }); para = []; } };
   for (; i < lines.length; i++) {
     const l = lines[i].trim();
@@ -675,6 +675,9 @@ function parseScript(text) {
     if (rd) { flush(); items.push({ kind: 'tip', text: rd[1] }); continue; }
     // [song: Under the Crimson Weight] names a song in his Music folder; [music: song 0:00 loop 0:11-0:36]
     // then plays a section of it (from a time, looping A-B), [music: song 1:53 loud] plays on to the end.
+    // [breathe: 2.5] gives every gap between paragraphs a short hold, so the music can rise and settle
+    const br = /^\[\s*breathe?\s*:?\s*([\d.]+)\s*s?\s*\]$/i.exec(l);
+    if (br) { breathe = Math.min(8, Math.max(0.5, Number(br[1]) || 2)); continue; }
     const sg = /^\[\s*song\s*:\s*(.+?)\s*\]$/i.exec(l);
     if (sg) { flush(); song = sg[1]; continue; }
     const fd = /^\[\s*music\s*:\s*fade(?:\s*out)?\s*([\d.]+)?\s*s?\s*\]$/i.exec(l);
@@ -701,6 +704,17 @@ function parseScript(text) {
     else para.push(l);
   }
   flush();
+  if (breathe) {
+    // into each gap between two paragraphs that has no hold of its own: after its music and sounds
+    // (so a new part of the song is already playing), before its reading direction
+    const paraAt = items.map((x, k) => (x.kind === 'para' ? k : -1)).filter((k) => k >= 0);
+    for (let n = paraAt.length - 1; n > 0; n--) {
+      const gap = items.slice(paraAt[n - 1] + 1, paraAt[n]);
+      if (gap.some((x) => x.kind === 'pause')) continue;
+      const tip = gap.findIndex((x) => x.kind === 'tip');
+      items.splice(tip >= 0 ? paraAt[n - 1] + 1 + tip : paraAt[n], 0, { kind: 'pause', secs: breathe, label: 'breathe', auto: true });
+    }
+  }
   return { title, about, items, style, song, words: items.filter((x) => x.kind === 'para').map((x) => x.text).join('\n\n') };
 }
 const tp = { script: null, cur: -1, line: 0, times: [], cuts: [], verseStart: 0, size: Number(store.get('st_tpsize')) || 26 };
@@ -1332,7 +1346,7 @@ function start() {
 window.addEventListener('online', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('library') && !$('library').classList.contains('hidden')) refresh(true); });
 // ---- Updates: check whenever the app is opened or brought back, and switch to the new version -------
-const APP_VERSION = 36; // keep in step with CACHE in sw.js
+const APP_VERSION = 37; // keep in step with CACHE in sw.js
 $('appVer').textContent = `Story Time · version ${APP_VERSION}`;
 const busyNow = () => (rec && rec.state !== 'inactive') || (audio && !audio.paused) || !edEl.paused || !$('editor').classList.contains('hidden');
 $('updGo').onclick = () => location.reload();

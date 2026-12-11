@@ -2,6 +2,7 @@
 A dark, dreamlike story set to your song: two people, one wall of glass. About 5 minutes. Needs the song in your Music folder.
 
 [song: Crimson Weight]
+[breathe: 2.5]
 [music: song 0:00 loop 0:11.22-0:36.48]
 [sound: wind]
 
@@ -45,11 +46,25 @@ He didn't think about it. He didn't count the cost. He made a fist, and he pushe
 [read: The kick. Strong and rising, then slow down and soften into the last sentence. Straight through, no stopping.]
 The glass split with a sound like a bell breaking. His hand went through, and the edges bit deep, and the blood ran bright down his wrist, and he did not pull back. He reached on and on, through the cold, through the long years of it, into her rain. And when his torn hand found hers, and her fingers closed around his, the wound closed too. The blood was gone. The skin was whole. As if the only thing that could ever have healed him was on the other side all along.
 
-[pause: 16 let the music soar]
-[music: fade 14]
-[pause: 9 the music is fading: wait for it]
+[pause: 14 let the music soar]
+[music: song 0:00.16 loop 0:01.74-0:08.06]
+[pause: 4 the music drops low: let it settle]
 
-[read: The last line. Barely a whisper, slow, as the music dies away.]
-And for the first time, the glass did not hold.
+[read: Low and slow. Heavy. The music is quiet now, so let every word sit.]
+The wall still stands. The rain still falls on her side, and the dust still blows on his. Nothing else is mended. Nothing else is easy. But there is a hole in the glass now, exactly the shape of one hand holding another. And it does not close.
 
-[pause: 4 silence]
+[pause: 3 let it sink in]
+
+[read: The last line. Slow, low and certain. A real pause between the two sentences.]
+Distance is only glass.
+
+[pause: 1.5]
+
+[read: Simple and final. Then let the music come back.]
+And glass breaks.
+
+[music: song 1:53.45 loud]
+[pause: 22 here it comes back: let it play]
+[music: fade 12]
+[pause: 12 fading out]
+[pause: 2 silence]

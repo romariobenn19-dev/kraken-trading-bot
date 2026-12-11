@@ -78,3 +78,4 @@ plays it from 0:00 and loops that section with a crossfade, `[music: song loop 1
 (up to 30 s) holds at the end, e.g. to let the song play out before Finish.
 `[music: fade 14]` dims whatever music is playing slowly away to silence over 14 s (eased, so it lingers first).
 A hold can carry words for the teleprompter: `[pause: 16 let the music soar]`; back-to-back holds count down in turn.
+`[breathe: 2.5]` (near the top of a script) adds a 2.5 s hold between every two paragraphs that don't already have one, so the music rises and settles before he reads on.
