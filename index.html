@@ -159,6 +159,13 @@
         <b>Your names</b> <span class="muted small">(shown in her app: "Hi Dolly 🌙 · read to you by Daddy")</span>
         <div class="name-row"><input id="nReader" placeholder="Your name (e.g. Daddy)" maxlength="40"><input id="nListener" placeholder="Her name (e.g. Dolly)" maxlength="40"><input id="nDog" placeholder="Her dog's name" maxlength="40"><button id="nSave" class="ghost">Save</button></div>
       </div>
+      <div class="card songs">
+        <div class="songs-head"><b>Your songs</b> <button id="songAdd" class="ghost">🎵 Add a song</button></div>
+        <span class="muted small">For stories set to music. Pick an mp3 or m4a from your phone: it goes into the Music folder in your Story Time Drive folder.</span>
+        <input id="songIn" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" class="hidden">
+        <div id="songList" class="song-list"></div>
+        <div id="songMsg" class="muted small"></div>
+      </div>
       <h2 class="row-title">Published</h2>
       <div id="pubList" class="pub-list"></div>
       <p class="muted small center app-ver"><span id="appVer"></span> · <button id="checkUpd" class="link">Check for updates</button></p>

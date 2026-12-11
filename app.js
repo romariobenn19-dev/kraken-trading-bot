@@ -243,13 +243,14 @@ try { musicList = JSON.parse(store.get('st_music') || '[]'); } catch { musicList
 /** A music track from his Drive, saved on this device like the stories. */
 const trackUrls = new Map();
 async function trackUrl(id) {
+  if (String(id).startsWith('url:')) return id.slice(4); // a song that comes with the app
   if (trackUrls.has(id)) return trackUrls.get(id);
   const blob = await getAudio({ id, title: 'music' });
   const url = URL.createObjectURL(blob);
   trackUrls.set(id, url);
   return url;
 }
-const cueTracks = (cues) => (cues || []).filter((c) => c.type === 'music' && String(c.mood).startsWith('track:')).map((c) => c.mood.slice(6).split('@')[0]);
+const cueTracks = (cues) => (cues || []).filter((c) => c.type === 'music' && String(c.mood).startsWith('track:')).map((c) => c.mood.slice(6).split('@')[0]).filter((id) => !id.startsWith('url:'));
 const show = (id) => { for (const sc of document.querySelectorAll('.screen')) sc.classList.toggle('hidden', sc.id !== id); window.scrollTo(0, 0); };
 
 async function openStory(s) {
@@ -585,6 +586,7 @@ async function loadPublished() {
     const j = await loadFiles({ pin: cfg().pin });
     $('nReader').value = j.reader; $('nListener').value = j.listener; $('nDog').value = j.dog;
     studioMusic = j.music || [];
+    renderSongs();
     myScripts = j.scripts || []; names = { reader: j.reader || names.reader, listener: j.listener || names.listener, dog: j.dog || names.dog }; loadScripts();
     list.innerHTML = '';
     for (const s of j.stories) {
@@ -617,6 +619,34 @@ async function loadPublished() {
     if (!j.stories.length) list.innerHTML = '<p class="muted">Nothing published yet.</p>';
   } catch (e) { list.textContent = e.message; }
 }
+// ---- His songs: the Music folder in his Drive (for scripts' [song: ...] and the editor) ------------
+function renderSongs() {
+  const box = $('songList'); box.innerHTML = '';
+  const all = [...studioMusic.map((m) => ({ title: m.title, where: 'Your Drive' })), ...bundledSongs.filter((b) => !studioMusic.some((m) => normName(m.title) === normName(b.title))).map((b) => ({ title: b.title, where: 'Comes with the app' }))];
+  for (const m of all) { const r = document.createElement('div'); r.className = 'song-row'; r.innerHTML = '<span>🎵</span><b></b><span class="muted small"></span>'; r.children[1].textContent = m.title; r.children[2].textContent = m.where; box.append(r); }
+  if (!all.length) box.innerHTML = '<p class="muted small">No songs yet.</p>';
+}
+$('songIn').onchange = async () => {
+  const f = $('songIn').files[0]; $('songIn').value = '';
+  if (!f) return;
+  if (!/^audio\//.test(f.type) && !/\.(mp3|m4a|aac|wav|ogg|opus)$/i.test(f.name)) { toast('That doesn\'t look like a song file (mp3, m4a, wav…).'); return; }
+  const PIECE = 9 * 1024 * 1024, count = Math.max(1, Math.ceil(f.size / PIECE)), uploadId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const name = f.name.replace(/[\\/:*?"<>|]/g, '').slice(0, 140);
+  const msg = $('songMsg'); $('songAdd').classList.add('busy');
+  try {
+    for (let i = 0; i < count; i++) {
+      msg.textContent = `Adding "${name}"… ${Math.round((i / count) * 100)}%`;
+      const data = await blobToBase64(f.slice(i * PIECE, (i + 1) * PIECE));
+      await apiPost({ action: 'upload', pin: cfg().pin, folder: 'Music', name, mime: f.type || 'audio/mpeg', uploadId, index: i, count, data });
+    }
+    msg.textContent = ''; toast(`🎵 "${name.replace(/\.[^.]+$/, '')}" added. Scripts and the editor can use it now.`, 5000);
+    await loadPublished();
+    if (tp.script && tp.script.song && findSong(tp.script.song)) toast('Your script\'s song is linked up ✓', 3500);
+  } catch (e) { msg.textContent = `Couldn't add it (${e.message}).`; }
+  $('songAdd').classList.remove('busy');
+};
+$('songAdd').onclick = () => $('songIn').click();
+
 // ---- Teleprompter: read a story script while recording; its markers become the music & effects ----
 // Script format: "# Title", an optional line about it, paragraphs separated by blank lines, and markers on
 // their own lines between paragraphs: [music: cosy] [sound: rain] [voice: dream] ... [voice: off].
@@ -803,7 +833,14 @@ $('tpBigger').onclick = () => { tp.size = Math.min(44, tp.size + 2); store.set('
 $('tpSmaller').onclick = () => { tp.size = Math.max(16, tp.size - 2); store.set('st_tpsize', String(tp.size)); tpRender(); };
 const normName = (x) => String(x || '').toLowerCase().replace(/\.[a-z0-9]{2,4}$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
 /** His song for a script's [song: ...] line: the Music-folder file whose name matches (or contains) it. */
-const findSong = (name) => { const n = normName(name); if (!n) return null; const list = studioMusic || []; return list.find((m) => normName(m.title) === n) || list.find((m) => normName(m.title).includes(n)) || null; };
+const findSong = (name) => {
+  const n = normName(name); if (!n) return null;
+  const pick = (list) => list.find((m) => normName(m.title) === n) || list.find((m) => normName(m.title).includes(n));
+  return pick(studioMusic || []) || pick(bundledSongs.map((b) => ({ id: `url:music/${b.file}`, title: b.title }))) || null;
+};
+let bundledSongs = [];
+fetch('music/index.json', { cache: 'no-cache' }).then((r) => r.json()).then((l) => { bundledSongs = Array.isArray(l) ? l : []; if (cfg().pin) renderSongs(); }).catch(() => {});
+const songTitle = (id) => (String(id).startsWith('url:') ? (bundledSongs.find((b) => `url:music/${b.file}` === id) || { title: 'Song' }).title : null);
 const mmss = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
 const segOf = (mood) => { const [from, a, b, loud] = String(mood).split('@')[1].split('|'); return { from: Number(from), a: a === '' ? NaN : Number(a), b: b === '' ? NaN : Number(b), loud: loud === '1' }; };
 const segText = (sg) => (Number.isFinite(sg.a) && Number.isFinite(sg.b) ? `${sg.from < sg.a ? `from ${mmss(sg.from)}, then ` : ''}loops ${mmss(sg.a)}–${mmss(sg.b)}` : `from ${mmss(sg.from)} to the end`) + (sg.loud ? ' (louder)' : '');
@@ -846,7 +883,7 @@ async function loadScripts() {
 }
 async function useScript(text) {
   tp.script = parseScript(text); tp.cur = -1; tp.line = 0; tp.times = []; tp.cuts = []; tpLabels();
-  if (tp.script.song && !findSong(tp.script.song)) toast(`This story plays your song "${tp.script.song}". Put it in the Music folder in your Story Time Drive folder, then choose the script again. (Until then a built-in mood stands in.)`, 9000);
+  if (tp.script.song && !findSong(tp.script.song)) toast(`This story plays the song "${tp.script.song}". Add it with 🎵 Add a song (below), then choose the script again. (Until then a built-in mood stands in.)`, 9000);
   if (tp.script.title) $('sTitle').value = tp.script.title;
   $('sWords').value = tp.script.words;
   $('prompter').classList.remove('hidden'); $('tpRow').classList.remove('hidden'); $('scriptPasteBox').classList.add('hidden');
@@ -1087,7 +1124,7 @@ const edEl = new Audio();
 edEl.preload = 'auto';
 let edStage = null, edStory = null, edCues = [], edMusic = [], edOpenVoice = null, edTimer = null;
 const cueLabel = (c) => c.type === 'music'
-  ? (c.mood === 'off' ? '🔇 Music stops' : String(c.mood).startsWith('track:') ? `🎵 ${(edMusic.find((m) => `track:${m.id}` === c.mood.split('@')[0]) || { title: 'Song' }).title}${c.mood.includes('@') ? ` · ${segText(segOf(c.mood))}` : ''}` : `🎵 ${Stage.MOODS[c.mood] || c.mood}`)
+  ? (c.mood === 'off' ? '🔇 Music stops' : String(c.mood).startsWith('track:') ? `🎵 ${songTitle(c.mood.slice(6).split('@')[0]) || (edMusic.find((m) => `track:${m.id}` === c.mood.split('@')[0]) || { title: 'Song' }).title}${c.mood.includes('@') ? ` · ${segText(segOf(c.mood))}` : ''}` : `🎵 ${Stage.MOODS[c.mood] || c.mood}`)
   : c.type === 'voice' ? `${Stage.VOICE[c.fx] || c.fx}` : `${Stage.SFX[c.sfx] || c.sfx}`;
 async function openEditor(s, music) {
   edStory = s; edMusic = music; edCues = (s.cues || []).map((c) => ({ ...c })); edOpenVoice = null;
@@ -1214,7 +1251,7 @@ function pick(groups) {
 $('addMusic').onclick = async (e) => {
   e.stopPropagation();
   const t = edEl.currentTime || 0;
-  const v = await pick([['Moods (made live)', Object.entries(Stage.MOODS)], ['Your songs (Music folder)', edMusic.map((m) => [`track:${m.id}`, `🎵 ${m.title}`])], ['', [['off', '🔇 Stop the music']]]]);
+  const v = await pick([['Moods (made live)', Object.entries(Stage.MOODS)], ['Your songs', [...edMusic.map((m) => [`track:${m.id}`, `🎵 ${m.title}`]), ...bundledSongs.map((b) => [`track:url:music/${b.file}`, `🎵 ${b.title}`])]], ['', [['off', '🔇 Stop the music']]]]);
   if (!v) return;
   edCues.push({ type: 'music', t: Math.round(t * 10) / 10, mood: v }); edChanged();
 };
@@ -1282,7 +1319,7 @@ function start() {
 window.addEventListener('online', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('library') && !$('library').classList.contains('hidden')) refresh(true); });
 // ---- Updates: check whenever the app is opened or brought back, and switch to the new version -------
-const APP_VERSION = 34; // keep in step with CACHE in sw.js
+const APP_VERSION = 35; // keep in step with CACHE in sw.js
 $('appVer').textContent = `Story Time · version ${APP_VERSION}`;
 const busyNow = () => (rec && rec.state !== 'inactive') || (audio && !audio.paused) || !edEl.paused || !$('editor').classList.contains('hidden');
 $('updGo').onclick = () => location.reload();
