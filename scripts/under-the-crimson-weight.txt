@@ -1,0 +1,51 @@
+# Under the Crimson Weight
+A dark, brooding story set to your song, with a hopeful ending on the kick. About 5 minutes. Needs the song in your Music folder.
+
+[song: Crimson Weight]
+[music: song 0:00 loop 0:11.22-0:36.48]
+[sound: wind]
+
+[read: Low, slow, brooding. Let the intro breathe under you. One long read, no stopping.]
+There's a city where the sky never goes fully dark, {her}. It just sinks into red. A low, heavy crimson that sits on the rooftops like it's waiting for something, and the air underneath it is thick enough to taste. Nobody looks up there. They walk with their heads down and their shoulders curled, because everyone in that city is carrying something.
+
+[read: Quieter. Intimate. This is about her.]
+And tonight, so are you. You can't see it, but you can feel it, settled across your shoulders and the back of your neck. Every long day. Every time you had to be the strong one. Every quiet doubt you never said out loud. It isn't new. You've carried it so long you'd almost forgotten it was there. But tonight it's heavier, and the streets are emptier, and the only sound is your own footsteps on the wet stone.
+
+[music: song loop 0:38.45-1:22.66]
+
+[read: Building. Darker, more pressure in your voice. Keep it flowing.]
+So you keep walking. Of course you do. You've never been the type to stop just because something got hard; you've always gone straight at it. But the further you go, the lower the sky hangs. The streetlights flicker red. The walls lean in. And from somewhere in the dark between the buildings, something starts to whisper.
+
+[voice: ghost]
+[read: Cold and slow. The voice of doubt.]
+You're tired. Put it down. Nobody would notice if you stopped.
+[voice: off]
+
+[read: Steady and defiant. Then soften on the footsteps.]
+You don't answer it. You don't give it the satisfaction. You set your jaw and you take another step, and then another. And then you hear footsteps that aren't yours. You'd know them anywhere. You don't even have to turn around.
+
+[read: Calm, close, sure. You're beside her now.]
+I fall into step next to you. I don't ask what's wrong; I can see it. I just take your hand, and I nod towards the end of the street, where the road climbs up to the old bridge. I know a way through. Stay with me.
+
+[music: song loop 1:25.03-1:50.30]
+[sound: heartbeat]
+
+[read: Slow right down. The darkest part. Heavy, hushed, every sentence weighed down.]
+The bridge is where it's heaviest. Halfway across, the crimson presses down so hard the air goes still, and the whispers come from everywhere at once, and your knees finally give. You go down onto the stone, one hand flat on the ground, breathing hard, and for a second it feels like the sky is going to fold you in half.
+
+[read: Gentle, but strong. Not rescuing her. Standing with her.]
+I don't try to take it from you. You'd never let me, and you shouldn't have to. Instead I kneel down beside you, close enough that our shoulders touch, and I slide mine under the weight next to yours. Suddenly it isn't one person holding up the sky. It's two.
+
+[read: A whisper, right at the mic. Then build slowly into the count.]
+I lean in until my forehead is against yours. Look at me. We stand up together. On three. One. Two.
+
+[music: song 1:53.45 loud]
+[pause: 3]
+
+[read: The kick. Strong, bright, rising. Ride the music. Straight through, no stopping.]
+Three. We rise, and the crimson cracks right down the middle. Light pours through the gap, gold and blinding, and the weight splinters into a thousand red pieces that scatter on the wind and are gone. The whole city looks up. And you're standing in the middle of that bridge with the dawn on your face, laughing, breathless, lighter than you've felt in years.
+
+[read: Soft and certain. Take your time. Then let the song play out.]
+That was never yours to carry alone. Not then, not now. Not ever. I've got you, {her}.
+
+[pause: 18]
