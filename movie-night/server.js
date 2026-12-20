@@ -958,14 +958,17 @@ function personal() {
  */
 /** Each of you can have several sign-in names (laptop, phone…). Older configs had one each. */
 function loginLists(p) {
-  const clean = (a) => [...new Set((Array.isArray(a) ? a : []).map((x) => String(x).trim().slice(0, 30)).filter(Boolean))];
+  // (An earlier version stored a missing name as the text "undefined"; drop those.)
+  const clean = (a) => [...new Set((Array.isArray(a) ? a : []).filter((x) => x != null)
+    .map((x) => String(x).trim().slice(0, 30)).filter((x) => x && x !== 'undefined' && x !== 'null'))];
   if (!Array.isArray(p.himLogins)) p.himLogins = clean([p.himLogin]);
+  else p.himLogins = clean(p.himLogins);
   if (!Array.isArray(p.herLogins)) {
     p.herLogins = clean([p.herLogin]);
     // The previous version guessed "her" as the second name to join, which can be wrong
     // (e.g. his phone): ask the laptop to confirm it.
     if (p.herLogin) p.guessed = [...new Set([...(p.guessed || []), p.herLogin])];
-  }
+  } else p.herLogins = clean(p.herLogins);
   return { him: clean(p.himLogins), her: clean(p.herLogins) };
 }
 function learnWhoIsWho(c) {

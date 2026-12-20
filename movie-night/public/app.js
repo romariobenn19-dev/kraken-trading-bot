@@ -443,6 +443,8 @@ async function openMovie(id) {
   const base = `/library/${encodeURIComponent(mv.id)}/`;
   setPlayerError(null);
   mediaErrors = 0;
+  // Quality hiccups belong to the film they happened in (their version numbers mean nothing in the next one).
+  lastLevelError = null; levelErrors.length = 0; manualRetries = []; topReady.level = -1; topReady.to = Infinity;
   // Saved on this device? Play it from here: the internet then only carries the sync.
   const local = typeof Downloads !== 'undefined' && Downloads.ready(mv.id);
   const useHevc = local ? Downloads.isHevc(Downloads.info(mv.id).codec) : mv.hevc && !hevcFailed && await hevcSupport;
@@ -882,7 +884,7 @@ function reportStatus() {
   send({
     t: 'status', movieId: meta.id, ct: video.currentTime, buffer: ahead, visible, error: playerError,
     full: dur > 0 && video.currentTime + ahead >= dur - 1,
-    stalled, quality: qualityText(lv) + (topReady.level >= 0 && Number.isFinite(topReady.to) && topReady.to < video.currentTime + 60 && lv && hls.currentLevel < topReady.level ? ' (1080p still converting)' : '') + (lastLevelError && lastLevelError.at > Date.now() - 60000 && hls.levels[lastLevelError.level] ? ` (${labelFor(hls.levels[lastLevelError.level]).split(' · ')[0]} failed)` : ''), shaky: isShaky(),
+    stalled, quality: qualityText(lv) + (topReady.level >= 0 && Number.isFinite(topReady.to) && topReady.to < video.currentTime + 60 && lv && hls.currentLevel < topReady.level ? ' (1080p still converting)' : '') + (hls && lastLevelError && lastLevelError.at > Date.now() - 60000 && hls.levels[lastLevelError.level] ? ` (${labelFor(hls.levels[lastLevelError.level]).split(' · ')[0]} failed)` : ''), shaky: isShaky(),
     codec: lv && lv.videoCodec ? (/^(hvc1|hev1)/.test(lv.videoCodec) ? 'hevc' : 'avc') : '', bw: hls ? Math.round(Math.max(hls.bandwidthEstimate || 0, Meter.bps())) : 0, // (the speed actually measured on the downloads)
   });
 }
