@@ -686,9 +686,11 @@ function parseScript(text) {
     if (sm) {
       flush();
       const sec = (x) => { const [m, ss] = x.split(':'); return ss == null ? Number(m) : Number(m) * 60 + Number(ss); };
-      const rest = sm[1], lp = /loop\s+([\d:.]+)\s*-\s*([\d:.]+)/i.exec(rest), fr = /^\s*(?:from\s+)?([\d:.]+)/i.exec(rest.replace(/loop\s+[\d:.]+\s*-\s*[\d:.]+/i, ''));
+      const rest = sm[1], lp = /loop\s+([\d:.]+)\s*-\s*([\d:.]+)/i.exec(rest), fr = /^\s*(?:from\s+)?([\d:.]+)/i.exec(rest.replace(/loop\s+[\d:.]+\s*-\s*[\d:.]+/i, '').replace(/\bblend\s+[\d.]+/i, ''));
       const a = lp ? sec(lp[1]) : NaN, b = lp ? sec(lp[2]) : NaN;
-      items.push({ kind: 'cue', type: 'music', value: 'song', seg: { from: fr ? sec(fr[1]) : (lp ? a : 0), a, b, loud: /\bloud\b/i.test(rest) } });
+      // 'blend 3': a long, smooth crossfade (seconds) at the loop seam and into this section (ambient songs)
+      const bl = /\bblend\s+([\d.]+)/i.exec(rest);
+      items.push({ kind: 'cue', type: 'music', value: 'song', seg: { from: fr ? sec(fr[1]) : (lp ? a : 0), a, b, loud: /\bloud\b/i.test(rest), xf: bl ? Math.min(8, Math.max(0.1, Number(bl[1]) || 0)) : 0 } });
       continue;
     }
     // [pause: 2] holds the reading for that many seconds (a countdown shows), e.g. to let a gunshot land
@@ -879,7 +881,7 @@ function tpCues(total) {
     if (it.kind !== 'cue' || t == null) return;
     if (it.type === 'music' && it.value === 'song') {
       const m = findSong(tp.script.song), sg = it.seg;
-      cues.push({ type: 'music', t, mood: m ? `track:${m.id}@${sg.from}|${Number.isFinite(sg.a) ? sg.a : ''}|${Number.isFinite(sg.b) ? sg.b : ''}|${sg.loud ? 1 : 0}` : 'stealth' });
+      cues.push({ type: 'music', t, mood: m ? `track:${m.id}@${sg.from}|${Number.isFinite(sg.a) ? sg.a : ''}|${Number.isFinite(sg.b) ? sg.b : ''}|${sg.loud ? 1 : 0}${sg.xf ? `|${sg.xf}` : ''}` : 'stealth' });
     } else if (it.type === 'music' && it.value === 'fade') cues.push({ type: 'music', t, mood: `fade:${it.secs}` });
     else if (it.type === 'music') cues.push({ type: 'music', t, mood: it.value });
     else if (it.type === 'sfx') cues.push({ type: 'sfx', t, sfx: it.value });
@@ -1346,7 +1348,7 @@ function start() {
 window.addEventListener('online', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('library') && !$('library').classList.contains('hidden')) refresh(true); });
 // ---- Updates: check whenever the app is opened or brought back, and switch to the new version -------
-const APP_VERSION = 37; // keep in step with CACHE in sw.js
+const APP_VERSION = 38; // keep in step with CACHE in sw.js
 $('appVer').textContent = `Story Time · version ${APP_VERSION}`;
 const busyNow = () => (rec && rec.state !== 'inactive') || (audio && !audio.paused) || !edEl.paused || !$('editor').classList.contains('hidden');
 $('updGo').onclick = () => location.reload();
