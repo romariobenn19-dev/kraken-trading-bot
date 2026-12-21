@@ -1,9 +1,12 @@
 # Spun as Fine as a Star
-A dreamlike poem for the long, cold nights. About 6 minutes. Read it slowly, and let the rhymes rock.
+A dreamlike poem for the long, cold nights, set to After the Midnight Bloom. About 4 minutes. Read it slowly, and let the rhymes rock.
 
 [poem]
-[music: mystery]
+[song: After the Midnight Bloom]
+[breathe: 2.5]
+[music: song 0:00 loop 0:09.6-0:17.5 blend 3]
 [voice: velvet]
+[pause: 6 let the music begin]
 
 [read: Slow and melodic, like The Glass Between. Quiet and a little sad. Paint the picture.]
 On a hill at the edge of a small grey town
@@ -16,23 +19,13 @@ like a breath someone's holding all day and all night.
 And inside it, folded where no one can see,
 is a colour as soft as a colour can be.
 
-People pass on the path, and they don't look down.
-The rain comes, and the sleet, and the leaves turning brown,
-and the frost on the bud settles deeper and deep,
-like a snowfall on someone too tired to sleep.
-
-[music: sleepy]
-[pause: 3 the music changes: let it settle]
+[music: song 0:17.5 loop 0:28-0:44 blend 3]
+[pause: 4 the music rises: let it come in]
 
 [read: Warmer now. Steady and patient. This is the wind.]
 But far over the water, past harbour and hill,
-there's a wind that has never learned how to keep still.
-It has crossed the grey sea more times than it knows,
-and wherever it starts, it's that garden it goes.
-
-It has no hands at all. It can't dig, can't unfold,
-it can't make the sun rise, can't take back the cold.
-But it carries one thing every night from afar:
+there's a wind with no hands, that can never keep still,
+and it carries one thing every night from afar:
 a long thread of silk, spun as fine as a star.
 
 [read: Gentle and tender. Slow, like wrapping something precious.]
@@ -60,10 +53,10 @@ every loop, every thread, holding quiet and tight.
 For a thing isn't gone just because it's not seen.
 It is only the dark, being dark, in between.
 
-[music: magical]
-[pause: 4 here it comes: let the music rise]
+[music: song 0:47 loop 1:48.7-2:04.7 blend 3]
+[pause: 4 here it comes: let it bloom]
 
-[read: Rising. Brighter and fuller, a little faster. Straight through.]
+[read: Rising with the music. Brighter and fuller. Straight through.]
 And one morning, when nobody's watching at all,
 when the sky has gone pink and the birds start to call,
 the sun finds the garden, the frost lets it through,
@@ -86,15 +79,15 @@ like a girl in a kitchen that nobody sees,
 with the music turned low and her eyes gently closed,
 spinning slow, in her socks, on the tips of her toes.
 
+[voice: velvet]
 [read: Warm and low. Tender.]
 And the wind? It stays near, but it won't pick the bloom.
 It just circles her softly, and gives her the room,
 and it carries her scent over water and foam,
 so the far side of the sea smells a little like home.
 
-[voice: velvet]
-[music: lullaby]
-[pause: 4 the music softens: let it settle]
+[music: song 2:10 blend 3]
+[pause: 5 the music softens: let it settle]
 
 [read: Low and slow. Heavy. Honest, like the end of The Glass Between.]
 There's a garden that winter still comes to each year,
@@ -109,11 +102,8 @@ Frost can keep a flower closed for a season.
 
 [pause: 1.5]
 
-[read: Slower. Weight on "forget" and "bloom". Then let the music carry it.]
+[read: Slower. Weight on "forget" and "bloom". Then let the music play out.]
 It cannot make it forget how to bloom.
 
 [voice: off]
-[pause: 10 let the music play]
-[music: fade 12]
-[pause: 12 fading out]
-[pause: 2 silence]
+[pause: 15 let the music play to the end]

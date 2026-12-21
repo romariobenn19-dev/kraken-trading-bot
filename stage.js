@@ -328,13 +328,22 @@
     track(spec, elapsed = 0) {
       const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; g.connect(this.musicBus);
       const [id, seg] = String(spec).split('@');
-      const [from, a, b, loud] = seg ? seg.split('|').map(Number) : [0, NaN, NaN, 0];
-      const looping = seg && b > a, XF = 0.06, live = new Set();
+      const [from, a, b, loud, blend] = seg ? seg.split('|').map(Number) : [0, NaN, NaN, 0, 0];
+      // blend: a long equal-power crossfade at the seam (slow ambient music hides a seam best that way)
+      const looping = seg && b > a, XF = blend > 0 ? blend : 0.06, live = new Set();
       let stopped = false, timer = null;
+      const N = 64, curveIn = new Float32Array(N), curveOut = new Float32Array(N);
+      for (let i = 0; i < N; i++) { const x = i / (N - 1); curveIn[i] = Math.sin(x * Math.PI / 2); curveOut[i] = Math.cos(x * Math.PI / 2); }
       const play = (buf, at, off, dur, fadeIn) => {
         const src = ctx.createBufferSource(), e = ctx.createGain(); src.buffer = buf; src.connect(e).connect(g);
-        e.gain.setValueAtTime(fadeIn ? 0 : 1, at); if (fadeIn) e.gain.linearRampToValueAtTime(1, at + XF);
-        if (dur != null) { e.gain.setValueAtTime(1, at + dur); e.gain.linearRampToValueAtTime(0, at + dur + XF); src.start(at, off, dur + XF); } else src.start(at, off);
+        if (blend > 0) {
+          if (fadeIn) e.gain.setValueCurveAtTime(curveIn, at, XF); else e.gain.setValueAtTime(1, at);
+          // (two curves may not overlap: a piece shorter than the blend fades out right after it's in)
+          if (dur != null) { e.gain.setValueCurveAtTime(curveOut, Math.max(at + dur, at + (fadeIn ? XF : 0) + 0.005), XF); src.start(at, off, dur + XF); } else src.start(at, off);
+        } else {
+          e.gain.setValueAtTime(fadeIn ? 0 : 1, at); if (fadeIn) e.gain.linearRampToValueAtTime(1, at + XF);
+          if (dur != null) { e.gain.setValueAtTime(1, at + dur); e.gain.linearRampToValueAtTime(0, at + dur + XF); src.start(at, off, dur + XF); } else src.start(at, off);
+        }
         live.add(src); src.onended = () => { live.delete(src); src.disconnect(); e.disconnect(); };
         return src;
       };
@@ -365,7 +374,8 @@
             sched(); timer = setInterval(sched, 1000);
           }
           // a section that's meant to hit (the kick) comes in fast; the rest fade in gently
-          g.gain.setTargetAtTime(level, ctx.currentTime, seg && !looping ? 0.08 : seg ? 0.5 : 1);
+          // (a blended section slides in as slowly as it blends)
+          g.gain.setTargetAtTime(level, ctx.currentTime, blend > 0 ? blend / 3 : seg && !looping ? 0.08 : seg ? 0.5 : 1);
         } catch { /* no music */ }
       })();
       return {

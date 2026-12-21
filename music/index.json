@@ -1,3 +1,10 @@
 [
-  { "file": "crimson-weight.mp3", "title": "Under the Crimson Weight" }
+  {
+    "file": "crimson-weight.mp3",
+    "title": "Under the Crimson Weight"
+  },
+  {
+    "file": "after-the-midnight-bloom.mp3",
+    "title": "After the Midnight Bloom"
+  }
 ]
